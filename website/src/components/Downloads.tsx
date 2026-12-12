@@ -8,11 +8,11 @@ import {
   Terminal,
 } from 'lucide-react';
 import {
-  APP_VERSION,
   detectUserPlatform,
   PLATFORM_DOWNLOADS,
   PlatformKey,
 } from '../data/downloads';
+import { useReleaseInfo } from '../hooks/useReleaseInfo';
 
 function PlatformIcon({ id }: { id: PlatformKey }) {
   switch (id) {
@@ -31,6 +31,7 @@ function PlatformIcon({ id }: { id: PlatformKey }) {
 
 export function Downloads() {
   const current = detectUserPlatform();
+  const { release, versionLabel, getDownloadHref } = useReleaseInfo();
 
   return (
     <section id="downloads" className="border-b border-slate-200 bg-slateSurface py-20">
@@ -45,7 +46,8 @@ export function Downloads() {
             </h2>
             <p className="mt-2 text-slate-600">
               Install IntekDesk on desktop, mobile, or self-host your own relay
-              container. Release {APP_VERSION}.
+              container. Release <span className="font-mono font-semibold text-ink">{versionLabel}</span>
+              {release?.releaseDate ? ` · ${release.releaseDate}` : ''}.
             </p>
           </div>
           <p className="font-mono text-xs text-slate-500">
@@ -96,7 +98,7 @@ export function Downloads() {
 
                 <div className="mt-auto pt-6">
                   <a
-                    href={platform.primary.href}
+                    href={getDownloadHref(platform.id, platform.primary.href)}
                     className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
                       isRecommended
                         ? 'bg-royal text-white hover:bg-royalHover'

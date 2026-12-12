@@ -1,6 +1,8 @@
-import { APP_VERSION, GITHUB_RELEASES_URL } from '../data/downloads';
+import { GITHUB_RELEASES_URL } from '../data/downloads';
+import { useReleaseInfo } from '../hooks/useReleaseInfo';
 
 export function Footer() {
+  const { versionLabel } = useReleaseInfo();
   return (
     <footer className="bg-ink py-12 text-slate-400">
       <div className="section-shell">
@@ -12,7 +14,7 @@ export function Footer() {
               className="h-9 w-auto"
             />
             <p className="mt-3 text-xs text-slate-500">
-              Part of the Intek CT Technologies product family · {APP_VERSION}
+              Part of the Intek CT Technologies product family · {versionLabel}
             </p>
           </div>
 

@@ -1,14 +1,15 @@
 import { ArrowDownRight, Check, Lock, Monitor, ShieldCheck, Smartphone } from 'lucide-react';
 import {
-  APP_VERSION,
   detectUserPlatform,
   PLATFORM_DOWNLOADS,
 } from '../data/downloads';
+import { useReleaseInfo } from '../hooks/useReleaseInfo';
 
 export function Hero() {
   const detectedKey = detectUserPlatform();
   const detected =
     PLATFORM_DOWNLOADS.find((p) => p.id === detectedKey) ?? PLATFORM_DOWNLOADS[0];
+  const { versionLabel } = useReleaseInfo();
 
   return (
     <section className="border-b border-slate-200 bg-gradient-to-b from-slate-50 via-white to-white pb-16 pt-14 sm:pb-24 sm:pt-20">
@@ -18,7 +19,7 @@ export function Hero() {
             <span className="h-2 w-2 rounded-full bg-royal" />
             <span>Intek CT Engineering</span>
             <span className="text-slate-300">|</span>
-            <span className="font-mono text-slate-500">{APP_VERSION}</span>
+            <span className="font-mono text-slate-500">{versionLabel}</span>
           </div>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl lg:text-6xl">
