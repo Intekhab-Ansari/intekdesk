@@ -1,0 +1,11 @@
+services:
+  intekdesk-server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    container_name: intekdesk-server
+    restart: unless-stopped
+    environment:
+      - INTEKDESK_BIND=0.0.0.0:21116
+    ports:
+      - "21116:21116"

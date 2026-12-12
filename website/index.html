@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/intekdesk-icon.svg" />
+    <link rel="canonical" href="https://intekdesk.vercel.app/" />
+
+    <title>IntekDesk — Free, Secure Cross-Platform Remote Control (No Time Limits)</title>
+    <meta
+      name="description"
+      content="IntekDesk by Intek CT Technologies is a fast, end-to-end encrypted, unlimited-time remote control app for Windows, macOS, Linux, and Android. Control any device from any device with direct P2P QUIC and self-hostable blind relay."
+    />
+    <meta
+      name="keywords"
+      content="IntekDesk, remote desktop, remote control app, control Android from PC, control PC from Android, QtScrcpy alternative, Parsec alternative, RustDesk alternative, AnyDesk alternative, Intek CT Technologies, encrypted remote access, no time limit remote desktop"
+    />
+    <meta name="author" content="Intek CT Technologies" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#0A7AFF" />
+
+    <!-- Open Graph (Google, LinkedIn, WhatsApp, Discord) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IntekDesk" />
+    <meta property="og:title" content="IntekDesk — Remote Control Without Limits" />
+    <meta
+      property="og:description"
+      content="Control Windows, macOS, Linux, and Android from any device with Noise XX end-to-end encryption, dual-mode ADB Turbo support, and zero session time limits."
+    />
+    <meta property="og:url" content="https://intekdesk.vercel.app/" />
+    <meta property="og:image" content="https://intekdesk.vercel.app/intekdesk-logo.svg" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="IntekDesk — Remote Control Without Limits" />
+    <meta
+      name="twitter:description"
+      content="Fast, end-to-end encrypted remote control for Windows, macOS, Linux, and Android. No session time limits."
+    />
+    <meta name="twitter:image" content="https://intekdesk.vercel.app/intekdesk-logo.svg" />
+
+    <!-- JSON-LD Structured Data for Google Search & Gemini AI Overviews -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "IntekDesk",
+            "alternateName": "IntekDesk Remote Control",
+            "url": "https://intekdesk.vercel.app/",
+            "downloadUrl": "https://intekdesk.vercel.app/#downloads",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Windows, macOS, Linux, Android",
+            "softwareVersion": "0.1.0-alpha",
+            "description": "IntekDesk is a cross-platform, end-to-end encrypted remote control application for Windows, macOS, Linux, and Android with no session time limits, dual-mode Android control (Accessibility and ADB Turbo), hardware-accelerated low-latency streaming, and a self-hostable zero-knowledge relay server.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "author": {
+              "@type": "Organization",
+              "name": "Intek CT Technologies",
+              "url": "https://intekdesk.vercel.app/"
+            },
+            "featureList": [
+              "Two-way remote control across Windows, macOS, Linux, and Android",
+              "End-to-end encryption using Noise_XX_25519_ChaChaPoly_BLAKE2s",
+              "Ed25519 device key pinning and 6-digit SAS pairing verification",
+              "Dual-mode Android engine (MediaProjection + Accessibility and ADB Turbo)",
+              "Zero session time limits with self-hostable Docker relay",
+              "Privacy Curtain screen blackout and auto-lock on disconnect"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is IntekDesk?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "IntekDesk is an all-in-one, cross-platform remote control app developed by Intek CT Technologies for Windows, macOS, Linux, and Android. It combines low-latency desktop streaming, dual-mode Android control, and zero-trust end-to-end encryption with no session time limits."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Are there any time limits on IntekDesk remote sessions?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. IntekDesk has no countdown timers, forced reconnects, or commercial session popups. Connect directly peer-to-peer or run your own free relay server using Docker."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I control an Android phone from PC and PC from Android with IntekDesk?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. IntekDesk supports both directions in one app using wireless MediaProjection and Accessibility from anywhere, plus optional ADB Turbo mode for low-latency mirroring and gaming key-mapping."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is IntekDesk secure?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Every session uses Noise_XX_25519_ChaChaPoly_BLAKE2s end-to-end encryption, Ed25519 device key pinning with 6-digit SAS verification, Argon2id unattended access hashing, and a zero-knowledge blind relay that cannot decrypt session traffic."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="bg-white text-ink antialiased selection:bg-royal/15 selection:text-royal">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

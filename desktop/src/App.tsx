@@ -1,0 +1,365 @@
+import { useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Globe,
+  Laptop,
+  Lock,
+  Monitor,
+  Plus,
+  Search,
+  Server,
+  ShieldCheck,
+  Smartphone,
+  Terminal,
+} from 'lucide-react';
+import { PairingModal } from './components/PairingModal';
+import { SessionOverlay } from './components/SessionOverlay';
+import {
+  MOCK_AUDIT_LOG,
+  MOCK_DEVICES,
+  MY_DEVICE_ID,
+  MY_FINGERPRINT,
+} from './data/mockDevices';
+import { Device, Platform, SessionPermissions } from './types';
+
+type Tab = 'devices' | 'security' | 'server';
+
+function PlatformIcon({ platform }: { platform: Platform }) {
+  switch (platform) {
+    case 'android':
+      return <Smartphone className="h-5 w-5" />;
+    case 'macos':
+      return <Laptop className="h-5 w-5" />;
+    case 'linux':
+      return <Terminal className="h-5 w-5" />;
+    default:
+      return <Monitor className="h-5 w-5" />;
+  }
+}
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>('devices');
+  const [search, setSearch] = useState('');
+  const [remoteId, setRemoteId] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [pairingDevice, setPairingDevice] = useState<Device | null>(null);
+  const [activeDevice, setActiveDevice] = useState<Device | null>(null);
+  const [permissions, setPermissions] = useState<SessionPermissions>({
+    viewScreen: true,
+    controlInput: true,
+    clipboardSync: true,
+    fileTransfer: true,
+    audioStream: true,
+    privacyCurtain: false,
+    autoLockOnDisconnect: true,
+  });
+
+  const filteredDevices = MOCK_DEVICES.filter(
+    (d) =>
+      d.name.toLowerCase().includes(search.toLowerCase()) ||
+      d.id.includes(search) ||
+      d.osVersion.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleCopyId = () => {
+    navigator.clipboard?.writeText(MY_DEVICE_ID);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleTogglePermission = (key: keyof SessionPermissions) => {
+    setPermissions((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleQuickConnect = () => {
+    const clean = remoteId.trim();
+    if (!clean) return;
+    setPairingDevice({
+      id: clean,
+      name: `Remote Peer (${clean})`,
+      platform: 'windows',
+      osVersion: 'Auto-detected on handshake',
+      online: true,
+      lastSeen: 'Connecting…',
+      resolution: 'Adaptive',
+      fpsCap: 120,
+      latencyMs: 12,
+      mode: 'p2p-quic',
+      trusted: false,
+      fingerprint: 'NEW · E2EE · TOFU · PENDING',
+    });
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      {/* Sidebar */}
+      <aside className="glass-card flex w-full shrink-0 flex-col border-b border-white/10 p-5 lg:w-72 lg:border-b-0 lg:border-r">
+        <div className="mb-6 flex items-center gap-3">
+          <img
+            src="/intekdesk-icon.svg"
+            alt="IntekDesk App Icon"
+            className="h-11 w-11 rounded-xl shadow-lg"
+          />
+          <div>
+            <h1 className="text-lg font-extrabold tracking-tight text-white">
+              Intek<span className="text-[#0A7AFF]">Desk</span>
+            </h1>
+            <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-slate-400">
+              Remote Control
+            </p>
+          </div>
+        </div>
+
+        {/* Local Device ID Card */}
+        <div className="mb-6 rounded-2xl border border-cyanGlow/20 bg-gradient-to-br from-cyanGlow/10 via-obsidian/60 to-violetGlow/10 p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            This Device ID
+          </p>
+          <div className="mt-1 flex items-center justify-between">
+            <span className="font-mono text-xl font-bold tracking-wider text-white">
+              {MY_DEVICE_ID}
+            </span>
+            <button
+              onClick={handleCopyId}
+              className="rounded-lg bg-white/10 p-2 text-cyanGlow transition hover:bg-white/20"
+              title="Copy Device ID"
+            >
+              {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+            </button>
+          </div>
+          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-emerald-400">
+            <Lock className="h-3 w-3" />
+            <span className="font-mono">{MY_FINGERPRINT}</span>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex flex-row gap-1.5 lg:flex-col">
+          {(
+            [
+              ['devices', 'Devices', Monitor],
+              ['security', 'Security & Audit', ShieldCheck],
+              ['server', 'Self-Host Server', Server],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                tab === id
+                  ? 'bg-gradient-to-r from-cyanGlow/15 to-indigoGlow/15 text-white ring-1 ring-cyanGlow/30'
+                  : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+              }`}
+            >
+              <Icon className={`h-4 w-4 ${tab === id ? 'text-cyanGlow' : ''}`} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-auto hidden pt-6 lg:block">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-slate-400">
+            <div className="flex items-center gap-2 font-medium text-emerald-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              Unlimited Sessions Enabled
+            </div>
+            <p className="mt-1">
+              Self-hosted E2EE mode. No time limits, ads, or commercial lockouts.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-5 lg:p-8">
+        {/* Hero Banner */}
+        <div className="glass-card relative mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#061020] via-[#0A1830] to-[#050C1A] px-6 py-5">
+          <div className="flex flex-col gap-2">
+            <img
+              src="/intekdesk-logo-dark.svg"
+              alt="IntekDesk Remote Control"
+              className="h-14 w-auto sm:h-16"
+            />
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0A7AFF]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#5BA8FF] ring-1 ring-[#0A7AFF]/35">
+              <Globe className="h-3 w-3" /> Windows · macOS · Linux · Android
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              value={remoteId}
+              onChange={(e) => setRemoteId(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
+              placeholder="Enter Remote ID…"
+              className="w-44 rounded-xl border border-white/15 bg-obsidian/90 px-3 py-2 font-mono text-sm text-white placeholder-slate-500 focus:border-[#0A7AFF] focus:outline-none sm:w-52"
+            />
+            <button
+              onClick={handleQuickConnect}
+              className="flex items-center gap-1.5 rounded-xl bg-[#0A7AFF] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1E88FF]"
+            >
+              Connect <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {tab === 'devices' && (
+          <section>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold text-white">Your Devices</h2>
+                <p className="text-xs text-slate-400">
+                  Direct P2P QUIC with automatic zero-knowledge relay fallback
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter devices…"
+                    className="rounded-xl border border-white/10 bg-surface/80 py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-cyanGlow/50 focus:outline-none"
+                  />
+                </div>
+                <button
+                  onClick={() => handleQuickConnect()}
+                  className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10"
+                >
+                  <Plus className="h-4 w-4 text-cyanGlow" /> Pair
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {filteredDevices.map((device) => (
+                <div
+                  key={device.id}
+                  className="glass-card group rounded-2xl p-5 transition hover:border-cyanGlow/40"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3.5">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/5 text-cyanGlow ring-1 ring-white/10 transition group-hover:ring-cyanGlow/40">
+                        <PlatformIcon platform={device.platform} />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-white">{device.name}</h3>
+                        <p className="text-xs text-slate-400">{device.osVersion}</p>
+                      </div>
+                    </div>
+                    <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      {device.latencyMs} ms
+                    </span>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="rounded-md bg-white/5 px-2 py-1 font-mono text-slate-300">
+                      ID: {device.id}
+                    </span>
+                    <span className="rounded-md bg-white/5 px-2 py-1 font-mono text-slate-300">
+                      {device.fpsCap} FPS
+                    </span>
+                    <span className="rounded-md bg-indigoGlow/15 px-2 py-1 font-medium text-indigo-300">
+                      {device.mode === 'adb-turbo'
+                        ? 'ADB Turbo'
+                        : device.mode === 'relay-e2ee'
+                        ? 'Blind Relay'
+                        : 'P2P QUIC'}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
+                    <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                      <Lock className="h-3 w-3 text-emerald-400" /> Ed25519 pinned
+                    </span>
+                    <button
+                      onClick={() => setPairingDevice(device)}
+                      className="rounded-xl bg-white/10 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-gradient-to-r hover:from-cyanGlow hover:to-indigoGlow hover:text-obsidian"
+                    >
+                      Connect
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tab === 'security' && (
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold text-white">Security & Audit Log</h2>
+            <div className="glass-card rounded-2xl p-5">
+              <div className="mb-4 flex items-center gap-2 text-sm font-medium text-emerald-400">
+                <ShieldCheck className="h-5 w-5" />
+                Zero-Trust Mode Active — Noise_XX_25519_ChaChaPoly_BLAKE2s
+              </div>
+              <div className="divide-y divide-white/10">
+                {MOCK_AUDIT_LOG.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-medium text-white">{entry.device}</p>
+                      <p className="text-slate-400">{entry.event}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          entry.status === 'verified'
+                            ? 'bg-emerald-500/15 text-emerald-300'
+                            : entry.status === 'blocked'
+                            ? 'bg-rose-500/15 text-rose-300'
+                            : 'bg-cyanGlow/15 text-cyanGlow'
+                        }`}
+                      >
+                        {entry.status}
+                      </span>
+                      <span className="font-mono text-slate-500">{entry.time}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {tab === 'server' && (
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold text-white">Self-Hosted Signaling & Relay</h2>
+            <div className="glass-card rounded-2xl p-5 text-sm text-slate-300">
+              <p className="mb-4 text-slate-400">
+                Run your own blind encrypted relay in one command so IntekDesk has
+                <strong className="text-white"> zero time limits</strong> and zero third-party dependency.
+              </p>
+              <pre className="overflow-x-auto rounded-xl border border-white/10 bg-obsidian p-4 font-mono text-xs text-cyanGlow">
+{`cd server
+docker compose up -d
+# Listening on 0.0.0.0:21116 (Zero-Knowledge E2EE Relay)`}
+              </pre>
+            </div>
+          </section>
+        )}
+      </main>
+
+      <PairingModal
+        device={pairingDevice}
+        onClose={() => setPairingDevice(null)}
+        onApprove={(dev) => {
+          setPairingDevice(null);
+          setActiveDevice(dev);
+        }}
+      />
+
+      {activeDevice && (
+        <SessionOverlay
+          device={activeDevice}
+          permissions={permissions}
+          onTogglePermission={handleTogglePermission}
+          onDisconnect={() => setActiveDevice(null)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-image:
+      radial-gradient(ellipse 60% 40% at 15% -10%, rgba(10, 122, 255, 0.14), transparent 60%),
+      radial-gradient(ellipse 50% 45% at 85% 0%, rgba(148, 163, 184, 0.08), transparent 60%);
+    background-attachment: fixed;
+  }
+}
+
+.glass-card {
+  @apply bg-surface/80 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.45)];
+}
+
+.glass-pill {
+  @apply bg-obsidian/85 backdrop-blur-2xl border border-white/15 shadow-2xl;
+}
+
+.glow-ring {
+  box-shadow: 0 0 0 1px rgba(10, 122, 255, 0.35), 0 0 28px rgba(10, 122, 255, 0.18);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+}

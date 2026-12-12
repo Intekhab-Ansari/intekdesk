@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1628"/>
+      <stop offset="100%" stop-color="#030812"/>
+    </linearGradient>
+    <linearGradient id="hexSilverTop" x1="40" y1="36" x2="216" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="hexSilverBot" x1="40" y1="128" x2="216" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="royalBlue" x1="72" y1="74" x2="184" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E88FF"/>
+      <stop offset="100%" stop-color="#0057E7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded square app icon base -->
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#bgGrad)"/>
+  <rect x="2" y="2" width="252" height="252" rx="54" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Outer Intek CT geometric hexagon (split open corners for engineered look) -->
+  <path
+    d="M128 32L211 80V146"
+    stroke="url(#hexSilverTop)"
+    stroke-width="15"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M128 224L45 176V110"
+    stroke="url(#hexSilverBot)"
+    stroke-width="15"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <!-- Small precision gap ticks completing the hex silhouette -->
+  <path
+    d="M45 96V80L106 44.8"
+    stroke="#64748B"
+    stroke-width="15"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+  <path
+    d="M211 160V176L150 211.2"
+    stroke="#94A3B8"
+    stroke-width="15"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Inner electric royal blue "I" + "D" / dual-screen link mark -->
+  <!-- Left pillar ("I") -->
+  <rect x="78" y="84" width="18" height="88" rx="3" fill="url(#royalBlue)"/>
+
+  <!-- Right "D" frame representing a connected remote display -->
+  <path
+    d="M112 84H146C169.2 84 186 100.8 186 128C186 155.2 169.2 172 146 172H112V153H145C157.5 153 166 143.6 166 128C166 112.4 157.5 103 145 103H112V84Z"
+    fill="url(#royalBlue)"
+  />
+
+  <!-- Crisp cursor / control chevron inside the display frame -->
+  <path
+    d="M112 114L134 128L112 142V114Z"
+    fill="#F1F5F9"
+  />
+</svg>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" width="640" height="160" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1628"/>
+      <stop offset="100%" stop-color="#030812"/>
+    </linearGradient>
+    <linearGradient id="hexSilverTop" x1="16" y1="14" x2="96" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="hexSilverBot" x1="16" y1="56" x2="96" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="royalBlue" x1="30" y1="30" x2="82" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E88FF"/>
+      <stop offset="100%" stop-color="#0057E7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Pure crisp white brand lockup background -->
+  <rect width="640" height="160" fill="#FFFFFF"/>
+
+  <!-- Icon mark on left -->
+  <g transform="translate(28, 24)">
+    <rect x="0" y="0" width="112" height="112" rx="26" fill="url(#bgGrad)"/>
+    <path d="M56 14L92.4 35V64" stroke="url(#hexSilverTop)" stroke-width="6.8" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M56 98L19.6 77V48" stroke="url(#hexSilverBot)" stroke-width="6.8" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M19.6 42V35L46.4 19.5" stroke="#64748B" stroke-width="6.8" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M92.4 70V77L65.6 92.5" stroke="#94A3B8" stroke-width="6.8" stroke-linecap="square" stroke-linejoin="miter"/>
+    <rect x="34" y="36.5" width="8" height="39" rx="1.5" fill="url(#royalBlue)"/>
+    <path d="M49 36.5H64C74.2 36.5 81.5 44 81.5 56C81.5 68 74.2 75.5 64 75.5H49V67H63.5C69 67 72.8 62.8 72.8 56C72.8 49.2 69 45 63.5 45H49V36.5Z" fill="url(#royalBlue)"/>
+    <path d="M49 49.8L59 56L49 62.2V49.8Z" fill="#F1F5F9"/>
+  </g>
+
+  <!-- Typography matching Intek CT lockup -->
+  <text
+    x="166"
+    y="90"
+    font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif"
+    font-size="68"
+    font-weight="800"
+    letter-spacing="-2"
+  >
+    <tspan fill="#050E1E">Intek</tspan><tspan fill="#0A7AFF">Desk</tspan>
+  </text>
+
+  <text
+    x="168"
+    y="122"
+    font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, monospace"
+    font-size="19"
+    font-weight="500"
+    letter-spacing="6.5"
+    fill="#64748B"
+  >
+    REMOTE CONTROL
+  </text>
+</svg>

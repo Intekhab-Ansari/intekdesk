@@ -1,0 +1,16 @@
+# IntekDesk
+
+> Fast, end-to-end encrypted, unlimited-time cross-platform remote control by Intek CT Technologies.
+
+Official Website: https://intekdesk.vercel.app/
+Downloads: https://intekdesk.vercel.app/#downloads
+Source Code: https://github.com/Intekhab-Ansari/intekdesk
+
+## Overview
+IntekDesk lets users control any device from any device across **Windows, macOS, Linux, and Android** with **zero session time limits**. It combines the strengths of QtScrcpy (ADB Turbo & key-mapping), Parsec/Moonlight (hardware-accelerated low-latency streaming), and RustDesk (two-way access, P2P hole punching, and self-hostable E2EE relay).
+
+## Key Capabilities
+- **Platforms:** Windows 10/11, macOS 12.3+ (Apple Silicon & Intel), Linux (Wayland PipeWire & X11), Android 10+.
+- **Security:** `Noise_XX_25519_ChaChaPoly_BLAKE2s` end-to-end encryption, Ed25519 key pinning, 6-digit SAS verification, Argon2id + optional TOTP 2FA, Privacy Curtain blackout, auto-lock on disconnect, and zero-knowledge blind relay.
+- **No Time Limits:** Direct P2P QUIC or self-hosted Docker relay (`server/`).
+- **Android Dual Mode:** Standard wireless (`MediaProjection` + `AccessibilityService`) and optional ADB Turbo (`scrcpy-server` + gaming key-mapping).
