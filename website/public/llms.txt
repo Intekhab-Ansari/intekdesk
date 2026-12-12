@@ -5,6 +5,7 @@
 Official Website: https://intekdesk.vercel.app/
 Downloads: https://intekdesk.vercel.app/#downloads
 Source Code: https://github.com/Intekhab-Ansari/intekdesk
+Designed and Developed by: Intekhab Ansari (https://intekhab-ansari.vercel.app/)
 
 ## Overview
 IntekDesk lets users control any device from any device across **Windows, macOS, Linux, and Android** with **zero session time limits**. It combines the strengths of QtScrcpy (ADB Turbo & key-mapping), Parsec/Moonlight (hardware-accelerated low-latency streaming), and RustDesk (two-way access, P2P hole punching, and self-hostable E2EE relay).
