@@ -1,0 +1,17 @@
+{
+  "version": "0.1.0",
+  "releaseDate": "2026-12-12",
+  "critical": false,
+  "downloadUrl": "https://intekdesk.vercel.app/#downloads",
+  "notes": [
+    "Initial IntekDesk release with Intek CT navy & royal blue branding.",
+    "Noise_XX_25519_ChaChaPoly_BLAKE2s E2EE core protocol & blind relay server.",
+    "In-app automatic update notifications enabled."
+  ],
+  "platforms": {
+    "windows": "https://intekdesk.vercel.app/#downloads",
+    "macos": "https://intekdesk.vercel.app/#downloads",
+    "linux": "https://intekdesk.vercel.app/#downloads",
+    "android": "https://intekdesk.vercel.app/#downloads"
+  }
+}

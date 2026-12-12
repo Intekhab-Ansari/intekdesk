@@ -8,6 +8,7 @@ import {
   Lock,
   Monitor,
   Plus,
+  RefreshCw,
   Search,
   Server,
   ShieldCheck,
@@ -16,6 +17,9 @@ import {
 } from 'lucide-react';
 import { PairingModal } from './components/PairingModal';
 import { SessionOverlay } from './components/SessionOverlay';
+import { UpdateBanner } from './components/UpdateBanner';
+import { APP_VERSION } from './config/appMeta';
+import { useUpdateCheck } from './hooks/useUpdateCheck';
 import {
   MOCK_AUDIT_LOG,
   MOCK_DEVICES,
@@ -46,6 +50,7 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null);
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
+  const { status: updateStatus, manifest: updateManifest, showBanner, checkForUpdates, dismissUpdate } = useUpdateCheck();
   const [permissions, setPermissions] = useState<SessionPermissions>({
     viewScreen: true,
     controlInput: true,
@@ -159,7 +164,7 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="mt-auto hidden pt-6 lg:block">
+        <div className="mt-auto hidden space-y-2.5 pt-6 lg:block">
           <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-slate-400">
             <div className="flex items-center gap-2 font-medium text-emerald-400">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
@@ -169,11 +174,35 @@ export default function App() {
               Self-hosted E2EE mode. No time limits, ads, or commercial lockouts.
             </p>
           </div>
+          <button
+            onClick={() => void checkForUpdates(true)}
+            className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[11px] text-slate-400 transition hover:border-white/20 hover:bg-white/[0.05] hover:text-white"
+          >
+            <span className="font-mono">v{APP_VERSION}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <RefreshCw
+                className={`h-3 w-3 ${updateStatus === 'checking' ? 'animate-spin text-[#0A7AFF]' : ''}`}
+              />
+              {updateStatus === 'checking'
+                ? 'Checking…'
+                : updateStatus === 'available'
+                ? `Update v${updateManifest?.version}`
+                : updateStatus === 'up-to-date'
+                ? 'Up to date'
+                : updateStatus === 'offline'
+                ? 'Offline'
+                : 'Check updates'}
+            </span>
+          </button>
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 p-5 lg:p-8">
+        {showBanner && updateManifest && (
+          <UpdateBanner manifest={updateManifest} onDismiss={dismissUpdate} />
+        )}
+
         {/* Hero Banner */}
         <div className="glass-card relative mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#061020] via-[#0A1830] to-[#050C1A] px-6 py-5">
           <div className="flex flex-col gap-2">
