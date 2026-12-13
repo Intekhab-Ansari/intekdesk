@@ -1,8 +1,14 @@
+pub mod chunk;
 pub mod crypto;
 pub mod identity;
 pub mod platform;
 pub mod protocol;
 pub mod video;
+
+pub use chunk::{
+    split_chunks, ChunkError, ChunkReassembler, CHUNK_HEADER_BYTES, MAX_CHUNKS_PER_FRAME,
+    MAX_CHUNK_BYTES,
+};
 
 pub use crypto::{HandshakeRole, NoiseSession, SessionCipher};
 pub use identity::{derive_sas_code, DeviceIdentity};

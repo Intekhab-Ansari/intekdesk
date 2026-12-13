@@ -1,6 +1,7 @@
 use bytes::Bytes;
 use intekdesk_core::{
-    derive_sas_code, DeviceIdentity, Frame, FrameKind, HandshakeRole, NoiseSession, PermissionSet,
+    decode_frame_rle, derive_sas_code, encode_frame_rle, split_chunks, CapturedFrame,
+    ChunkReassembler, DeviceIdentity, Frame, FrameKind, HandshakeRole, NoiseSession, PermissionSet,
 };
 use intekdesk_server::{serve, SignalMessage};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -180,8 +181,8 @@ async fn two_peers_handshake_and_exchange_e2ee_frame_via_blind_relay() {
     send_msg(
         &mut wa,
         &SignalMessage::RelayData {
-            from_id: id_a,
-            to_id: id_b,
+            from_id: id_a.clone(),
+            to_id: id_b.clone(),
             ciphertext_hex,
         },
     )
@@ -199,6 +200,55 @@ async fn two_peers_handshake_and_exchange_e2ee_frame_via_blind_relay() {
     assert!(decoded_perms.privacy_curtain);
     assert!(decoded_perms.control_input);
     assert!(!decoded_perms.clipboard_sync);
+
+    // 8. Stream a multi-chunk compressed video frame (> Noise 65 KiB packet limit)
+    //    through the encrypted blind relay and reconstruct exact pixels on Peer B.
+    let synthetic = CapturedFrame {
+        width: 320,
+        height: 180,
+        bgra: (0..320 * 180 * 4).map(|i| (i % 199) as u8).collect(),
+    };
+    let encoded_video = encode_frame_rle(&synthetic, true).unwrap();
+    assert!(encoded_video.len() > 65_535, "exercise multi-chunk Noise path");
+
+    let chunks = split_chunks(1, &encoded_video).unwrap();
+    let mut rx = ChunkReassembler::new();
+    let mut rebuilt = None;
+
+    for chunk in chunks {
+        let wire = Frame {
+            kind: FrameKind::Video,
+            payload: chunk,
+        }
+        .encode()
+        .unwrap();
+        let ct = cipher_a.encrypt(&wire).unwrap();
+        send_msg(
+            &mut wa,
+            &SignalMessage::RelayData {
+                from_id: id_a.clone(),
+                to_id: id_b.clone(),
+                ciphertext_hex: to_hex(&ct),
+            },
+        )
+        .await;
+
+        let got_ct = match recv_msg(&mut rb).await {
+            SignalMessage::RelayData { ciphertext_hex, .. } => from_hex(&ciphertext_hex),
+            other => panic!("expected video chunk RelayData, got {other:?}"),
+        };
+        let pt = cipher_b.decrypt(&got_ct).unwrap();
+        let vframe = Frame::decode(Bytes::from(pt)).unwrap();
+        assert_eq!(vframe.kind, FrameKind::Video);
+        if let Some((_fid, complete)) = rx.push(vframe.payload).unwrap() {
+            rebuilt = Some(complete);
+        }
+    }
+
+    let decoded_video = decode_frame_rle(rebuilt.expect("reassembled video frame")).unwrap();
+    assert_eq!(decoded_video.width, 320);
+    assert_eq!(decoded_video.height, 180);
+    assert_eq!(decoded_video.bgra, synthetic.bgra);
 
     server_task.abort();
 }
