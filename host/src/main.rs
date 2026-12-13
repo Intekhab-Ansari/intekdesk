@@ -15,7 +15,7 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 fn from_hex(s: &str) -> anyhow::Result<Vec<u8>> {
-    if s.len() % 2 != 0 {
+    if !s.len().is_multiple_of(2) {
         anyhow::bail!("odd-length hex payload");
     }
     let mut out = Vec::with_capacity(s.len() / 2);
@@ -170,10 +170,8 @@ async fn main() -> anyhow::Result<()> {
                         warn!("input injection error: {err}");
                     }
                 }
-                FrameKind::Control => {
-                    if frame.payload.as_ref() == b"LOCK" {
-                        let _ = lock_workstation();
-                    }
+                FrameKind::Control if frame.payload.as_ref() == b"LOCK" => {
+                    let _ = lock_workstation();
                 }
                 _ => {}
             }
