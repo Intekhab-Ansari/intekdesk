@@ -135,3 +135,39 @@ pub enum InputEvent {
     Touch { id: u8, phase: u8, x: f32, y: f32 },
     AndroidAction { action: String },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frame_roundtrip_and_dos_protections() {
+        let frame = Frame {
+            kind: FrameKind::Ping,
+            payload: Bytes::from_static(b"hello"),
+        };
+        let encoded = frame.encode().unwrap();
+        let decoded = Frame::decode(encoded).unwrap();
+        assert_eq!(decoded.kind, FrameKind::Ping);
+        assert_eq!(decoded.payload.as_ref(), b"hello");
+
+        // Truncated buffer rejected.
+        assert!(Frame::decode(Bytes::from_static(b"\x01\x02")).is_err());
+
+        // Unsupported version rejected.
+        assert!(Frame::decode(Bytes::from_static(b"\x99\x07\x00\x00\x00\x00")).is_err());
+
+        // Unknown frame kind rejected.
+        assert!(Frame::decode(Bytes::from_static(b"\x01\xFF\x00\x00\x00\x00")).is_err());
+
+        // Oversized frame header (> MAX_FRAME_BYTES) rejected before allocation.
+        let mut huge = BytesMut::with_capacity(HEADER_SIZE);
+        huge.put_u8(PROTOCOL_VERSION);
+        huge.put_u8(FrameKind::Video as u8);
+        huge.put_u32((MAX_FRAME_BYTES as u32) + 1);
+        assert!(matches!(
+            Frame::decode(huge.freeze()),
+            Err(ProtocolError::FrameTooLarge(_))
+        ));
+    }
+}

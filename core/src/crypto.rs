@@ -114,5 +114,10 @@ mod tests {
         let ct = i_cipher.encrypt(b"IntekDesk secret frame").unwrap();
         let pt = r_cipher.decrypt(&ct).unwrap();
         assert_eq!(pt, b"IntekDesk secret frame");
+
+        // Tampered ciphertext must be rejected by Poly1305 authentication tag.
+        let mut tampered = ct.clone();
+        tampered[0] ^= 0xFF;
+        assert!(r_cipher.decrypt(&tampered).is_err());
     }
 }

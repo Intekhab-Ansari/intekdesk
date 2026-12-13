@@ -59,3 +59,24 @@ pub fn derive_sas_code(handshake_hash: &[u8]) -> String {
     let value = u32::from_be_bytes(digest[0..4].try_into().expect("slice length")) % 1_000_000;
     format!("{value:06}")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_id_format_and_signature_verification() {
+        let id = DeviceIdentity::generate();
+        let dev_id = id.device_id();
+        assert_eq!(dev_id.len(), 11);
+        assert_eq!(&dev_id[3..4], "-");
+        assert_eq!(&dev_id[7..8], "-");
+
+        let msg = b"intekdesk-auth-challenge";
+        let sig = id.sign(msg).to_bytes();
+        let pubkey = id.public_key_bytes();
+
+        assert!(DeviceIdentity::verify(&pubkey, msg, &sig));
+        assert!(!DeviceIdentity::verify(&pubkey, b"tampered-message", &sig));
+    }
+}
