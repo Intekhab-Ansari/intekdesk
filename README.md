@@ -10,8 +10,9 @@
 ```text
 intekdesk/
 ├── assets/          # Official IntekDesk brand logo & app icons
-├── core/            # Shared Rust core (Noise E2EE, Ed25519 identity, framing protocol)
+├── core/            # Shared Rust core (Noise E2EE, Ed25519 identity, Win32 capture/input, framing)
 ├── server/          # Self-hostable Signaling + Blind Encrypted Relay server (Rust + Docker)
+├── host/            # Native Windows IntekDesk Host binary (self-test, relay register, input, lock)
 ├── desktop/         # Beautiful Desktop UI (React + TypeScript + Tailwind, Tauri v2 ready)
 ├── website/         # Official marketing & downloads website (Windows, macOS, Linux, Android)
 └── android/         # Android dual-mode client/host blueprint (Kotlin Compose + uniffi-rs)

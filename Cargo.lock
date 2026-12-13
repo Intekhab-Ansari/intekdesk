@@ -307,6 +307,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "intekdesk-host"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "intekdesk-core",
+ "intekdesk-server",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "intekdesk-server"
 version = "0.1.0"
 dependencies = [
