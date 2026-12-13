@@ -2,8 +2,9 @@ use std::time::Instant;
 
 use bytes::Bytes;
 use intekdesk_core::{
-    capture_primary_screen, derive_sas_code, inject_input, lock_workstation, primary_screen_size,
-    DeviceIdentity, Frame, FrameKind, HandshakeRole, InputEvent, NoiseSession, PermissionSet,
+    capture_primary_screen, decode_frame_rle, derive_sas_code, downscale_bgra, encode_frame_rle,
+    inject_input, lock_workstation, primary_screen_size, DeviceIdentity, Frame, FrameKind,
+    HandshakeRole, InputEvent, NoiseSession, PermissionSet,
 };
 use intekdesk_server::SignalMessage;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -34,6 +35,14 @@ fn run_self_test() -> anyhow::Result<()> {
     let t0 = Instant::now();
     let frame = capture_primary_screen()?;
     let capture_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+    let t_enc = Instant::now();
+    let scaled = downscale_bgra(&frame, 768);
+    let compressed = encode_frame_rle(&scaled, true)?;
+    let enc_ms = t_enc.elapsed().as_secs_f64() * 1000.0;
+    let decoded = decode_frame_rle(compressed.clone())?;
+    assert_eq!(decoded.bgra.len(), scaled.bgra.len());
+    let ratio = (frame.bgra.len() as f64) / (compressed.len().max(1) as f64);
 
     // Encrypt a 64 KiB slice of the captured frame through a real Noise_XX session.
     let mut init = NoiseSession::new(HandshakeRole::Initiator)?;
@@ -75,6 +84,14 @@ fn run_self_test() -> anyhow::Result<()> {
         "  Captured Frame   : {} bytes ({:.2} ms)",
         frame.bgra.len(),
         capture_ms
+    );
+    println!(
+        "  Scaled+RLE Frame : {}x{} -> {} bytes ({:.1}x smaller, {:.2} ms)",
+        scaled.width,
+        scaled.height,
+        compressed.len(),
+        ratio,
+        enc_ms
     );
     println!("  E2EE SAS Code    : {sas_a}");
     println!(
