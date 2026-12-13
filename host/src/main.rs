@@ -1,10 +1,10 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use intekdesk_core::{
     capture_primary_screen, decode_frame_rle, derive_sas_code, downscale_bgra, encode_frame_rle,
-    inject_input, lock_workstation, primary_screen_size, DeviceIdentity, Frame, FrameKind,
-    HandshakeRole, InputEvent, NoiseSession, PermissionSet,
+    inject_input, lock_workstation, primary_screen_size, split_chunks, DeviceIdentity, Frame,
+    FrameKind, HandshakeRole, InputEvent, NoiseSession, PermissionSet,
 };
 use intekdesk_server::SignalMessage;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -132,65 +132,116 @@ async fn main() -> anyhow::Result<()> {
 
     info!("Registered as {device_id}. Waiting for encrypted peer handshake...");
 
-    let perms = PermissionSet::default();
+    let mut perms = PermissionSet::default();
+    let max_width: u32 = std::env::var("INTEKDESK_WIDTH")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(768);
+    let target_fps: u64 = std::env::var("INTEKDESK_FPS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10)
+        .clamp(1, 60);
+
+    let mut frame_timer = tokio::time::interval(Duration::from_millis(1000 / target_fps));
+    let mut frame_id: u32 = 0;
     let mut handshake = Some(NoiseSession::new(HandshakeRole::Responder)?);
     let mut cipher = None;
+    let mut active_peer: Option<String> = None;
 
-    while let Some(line) = lines.next_line().await? {
-        let Ok(msg) = serde_json::from_str::<SignalMessage>(&line) else {
-            continue;
-        };
+    loop {
+        tokio::select! {
+            line_res = lines.next_line() => {
+                let Some(line) = line_res? else { break };
+                let Ok(msg) = serde_json::from_str::<SignalMessage>(&line) else {
+                    continue;
+                };
 
-        let SignalMessage::RelayData {
-            from_id,
-            ciphertext_hex,
-            ..
-        } = msg
-        else {
-            continue;
-        };
+                let SignalMessage::RelayData {
+                    from_id,
+                    ciphertext_hex,
+                    ..
+                } = msg
+                else {
+                    continue;
+                };
 
-        let data = from_hex(&ciphertext_hex)?;
+                let data = from_hex(&ciphertext_hex)?;
 
-        if let Some(mut hs) = handshake.take() {
-            let mut out = [0u8; 1024];
-            hs.read_message(&data, &mut out)?;
+                if let Some(mut hs) = handshake.take() {
+                    let mut out = [0u8; 1024];
+                    hs.read_message(&data, &mut out)?;
 
-            if !hs.is_finished() {
-                let n = hs.write_message(&[], &mut out)?;
-                let reply = serde_json::to_string(&SignalMessage::RelayData {
-                    from_id: device_id.clone(),
-                    to_id: from_id,
-                    ciphertext_hex: to_hex(&out[..n]),
-                })?;
-                writer.write_all(reply.as_bytes()).await?;
-                writer.write_all(b"\n").await?;
-                handshake = Some(hs);
-            } else {
-                let (c, hash) = hs.into_transport()?;
-                info!(
-                    "E2EE session established with {from_id} | SAS: {}",
-                    derive_sas_code(&hash)
-                );
-                cipher = Some(c);
-            }
-            continue;
-        }
+                    if !hs.is_finished() {
+                        let n = hs.write_message(&[], &mut out)?;
+                        let reply = serde_json::to_string(&SignalMessage::RelayData {
+                            from_id: device_id.clone(),
+                            to_id: from_id,
+                            ciphertext_hex: to_hex(&out[..n]),
+                        })?;
+                        writer.write_all(reply.as_bytes()).await?;
+                        writer.write_all(b"\n").await?;
+                        handshake = Some(hs);
+                    } else {
+                        let (c, hash) = hs.into_transport()?;
+                        info!(
+                            "E2EE session established with {from_id} | SAS: {} | streaming {max_width}px @ {target_fps} FPS",
+                            derive_sas_code(&hash)
+                        );
+                        active_peer = Some(from_id);
+                        cipher = Some(c);
+                    }
+                    continue;
+                }
 
-        if let Some(c) = cipher.as_mut() {
-            let pt = c.decrypt(&data)?;
-            let frame = Frame::decode(Bytes::from(pt))?;
-            match frame.kind {
-                FrameKind::Input if perms.control_input => {
-                    let event: InputEvent = serde_json::from_slice(&frame.payload)?;
-                    if let Err(err) = inject_input(&event) {
-                        warn!("input injection error: {err}");
+                if let Some(c) = cipher.as_mut() {
+                    let pt = c.decrypt(&data)?;
+                    let frame = Frame::decode(Bytes::from(pt))?;
+                    match frame.kind {
+                        FrameKind::Input if perms.control_input => {
+                            let event: InputEvent = serde_json::from_slice(&frame.payload)?;
+                            if let Err(err) = inject_input(&event) {
+                                warn!("input injection error: {err}");
+                            }
+                        }
+                        FrameKind::Control if frame.payload.as_ref() == b"LOCK" => {
+                            let _ = lock_workstation();
+                        }
+                        FrameKind::Control => {
+                            if let Ok(updated) = serde_json::from_slice::<PermissionSet>(&frame.payload) {
+                                perms = updated;
+                                info!("Updated live session permissions: {perms:?}");
+                            }
+                        }
+                        _ => {}
                     }
                 }
-                FrameKind::Control if frame.payload.as_ref() == b"LOCK" => {
-                    let _ = lock_workstation();
+            }
+            _ = frame_timer.tick(), if perms.view_screen && cipher.is_some() && active_peer.is_some() => {
+                let Some(c) = cipher.as_mut() else { continue };
+                let Some(peer_id) = active_peer.as_ref() else { continue };
+
+                let Ok(raw) = capture_primary_screen() else { continue };
+                let scaled = downscale_bgra(&raw, max_width);
+                let Ok(encoded) = encode_frame_rle(&scaled, frame_id.is_multiple_of(30)) else { continue };
+                let Ok(chunks) = split_chunks(frame_id, &encoded) else { continue };
+                frame_id = frame_id.wrapping_add(1);
+
+                for chunk in chunks {
+                    let wire = Frame {
+                        kind: FrameKind::Video,
+                        payload: chunk,
+                    }
+                    .encode()?;
+                    let ct = c.encrypt(&wire)?;
+                    let pkt = serde_json::to_string(&SignalMessage::RelayData {
+                        from_id: device_id.clone(),
+                        to_id: peer_id.clone(),
+                        ciphertext_hex: to_hex(&ct),
+                    })?;
+                    writer.write_all(pkt.as_bytes()).await?;
+                    writer.write_all(b"\n").await?;
                 }
-                _ => {}
             }
         }
     }
