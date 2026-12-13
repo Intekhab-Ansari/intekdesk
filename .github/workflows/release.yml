@@ -1,0 +1,65 @@
+name: IntekDesk Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64 binaries
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binaries
+        run: cargo build --release --locked -p intekdesk-host -p intekdesk-server
+      - name: Package artifacts & SHA-256 checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/intekdesk-host.exe dist/intekdesk-host-windows-x64.exe
+          Copy-Item target/release/intekdesk-server.exe dist/intekdesk-server-windows-x64.exe
+          Get-FileHash dist/* -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content dist/SHA256SUMS-windows.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intekdesk-windows-x64
+          path: dist/*
+
+  build-linux:
+    name: Build Linux x64 binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binaries
+        run: cargo build --release --locked -p intekdesk-host -p intekdesk-server
+      - name: Package artifacts & SHA-256 checksums
+        run: |
+          mkdir -p dist
+          cp target/release/intekdesk-host dist/intekdesk-host-linux-x64
+          cp target/release/intekdesk-server dist/intekdesk-server-linux-x64
+          (cd dist && sha256sum * > SHA256SUMS-linux.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intekdesk-linux-x64
+          path: dist/*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
