@@ -13,7 +13,7 @@
     "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.0/intekdesk-host-windows-x64.exe",
     "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.0",
     "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.0/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.0",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.0/intekdesk-android.apk",
     "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.0"
   }
 }
