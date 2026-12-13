@@ -1,0 +1,52 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+
+    <!-- Deep ink navy rounded base -->
+    <path
+        android:fillColor="#050E1E"
+        android:pathData="M56,0 L200,0 A56,56 0 0 1 256,56 L256,200 A56,56 0 0 1 200,256 L56,256 A56,56 0 0 1 0,200 L0,56 A56,56 0 0 1 56,0 Z" />
+
+    <!-- Outer geometric silver hexagon matching Intek CT family -->
+    <path
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="15"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M128,32 L211,80 L211,146" />
+    <path
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="15"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M128,224 L45,176 L45,110" />
+    <path
+        android:strokeColor="#64748B"
+        android:strokeWidth="15"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M45,96 L45,80 L106,44.8" />
+    <path
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="15"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter"
+        android:pathData="M211,160 L211,176 L150,211.2" />
+
+    <!-- Royal blue "I" pillar -->
+    <path
+        android:fillColor="#0A7AFF"
+        android:pathData="M81,84 L93,84 A3,3 0 0 1 96,87 L96,169 A3,3 0 0 1 93,172 L81,172 A3,3 0 0 1 78,169 L78,87 A3,3 0 0 1 81,84 Z" />
+
+    <!-- Royal blue "D" frame -->
+    <path
+        android:fillColor="#0A7AFF"
+        android:pathData="M112,84 L146,84 C169.2,84 186,100.8 186,128 C186,155.2 169.2,172 146,172 L112,172 L112,153 L145,153 C157.5,153 166,143.6 166,128 C166,112.4 157.5,103 145,103 L112,103 Z" />
+
+    <!-- Crisp white cursor chevron -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M112,114 L134,128 L112,142 Z" />
+</vector>

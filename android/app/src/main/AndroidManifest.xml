@@ -7,8 +7,11 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@drawable/ic_intekdesk"
+        android:roundIcon="@drawable/ic_intekdesk"
         android:label="IntekDesk"
         android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
 
         <activity
