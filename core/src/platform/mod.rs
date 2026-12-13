@@ -73,12 +73,11 @@ pub fn lock_workstation() -> Result<(), PlatformError> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "windows"))]
 mod tests {
     use super::*;
 
     #[test]
-    #[cfg(target_os = "windows")]
     fn captures_real_windows_primary_screen() {
         let (w, h) = primary_screen_size().expect("primary screen size");
         assert!(w > 0 && h > 0, "expected positive screen dimensions");
