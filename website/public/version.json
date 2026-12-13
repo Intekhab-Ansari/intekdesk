@@ -1,19 +1,18 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "releaseDate": "2026-12-13",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.0",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.1",
   "notes": [
-    "First IntekDesk release (v0.1.0) with Windows x64 and Linux x64 binaries + SHA-256 checksums.",
-    "Noise_XX_25519_ChaChaPoly_BLAKE2s E2EE protocol, Ed25519 identity, and 6-digit SAS verification.",
-    "Native Windows capture, SendInput control, auto-lock, and 21x smaller RLE frame streaming.",
-    "Zero-knowledge self-hostable blind relay server with no session time limits."
+    "Public IntekDesk v0.1.1 release — direct downloads enabled for Windows, Linux, and Android!",
+    "Polished Android Compose app with IntekDesk hexagon icon, full-screen navy theme, and live relay Register/Lookup client.",
+    "Tauri v2 desktop backend bridge and Android AccessibilityService added."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.0/intekdesk-host-windows-x64.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.0",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.0/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.0/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.0"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.1/intekdesk-host-windows-x64.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.1",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.1/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.1.1/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.1.1"
   }
 }
