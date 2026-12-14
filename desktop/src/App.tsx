@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -50,7 +50,13 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null);
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
   const { status: updateStatus, manifest: updateManifest, showBanner, checkForUpdates, dismissUpdate } = useUpdateCheck();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 850);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [permissions, setPermissions] = useState<SessionPermissions>({
     viewScreen: true,
     controlInput: true,
@@ -99,6 +105,25 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
+      {showSplash && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-obsidian transition-opacity duration-300">
+          <div className="animate-splash-pop flex flex-col items-center text-center">
+            <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-3xl border border-[#0A7AFF]/35 bg-[#0A7AFF]/10 shadow-[0_0_40px_rgba(10,122,255,0.22)]">
+              <img
+                src="/intekdesk-icon.svg"
+                alt="IntekDesk"
+                className="h-20 w-20 rounded-2xl"
+              />
+            </div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-white">
+              Intek<span className="text-[#0A7AFF]">Desk</span>
+            </h1>
+            <p className="mt-1.5 font-mono text-[11px] uppercase tracking-[0.26em] text-slate-400">
+              Any Device · Zero Limits
+            </p>
+          </div>
+        </div>
+      )}
       {/* Sidebar */}
       <aside className="glass-card flex w-full shrink-0 flex-col border-b border-white/10 p-5 lg:w-72 lg:border-b-0 lg:border-r">
         <div className="mb-6 flex items-center gap-3">

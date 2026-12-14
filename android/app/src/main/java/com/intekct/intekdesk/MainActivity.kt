@@ -9,6 +9,14 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,7 +71,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -77,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import com.intekct.intekdesk.bridge.NativeCore
 import com.intekct.intekdesk.service.IntekDeskAccessibilityService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -127,7 +138,21 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = 0xFF0A1428.toInt()
         setContent {
             MaterialTheme(colorScheme = IntekColorScheme) {
-                IntekDeskApp()
+                var showSplash by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    delay(950)
+                    showSplash = false
+                }
+                Box(modifier = Modifier.fillMaxSize().background(IntekNavy)) {
+                    IntekDeskApp()
+                    AnimatedVisibility(
+                        visible = showSplash,
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(420))
+                    ) {
+                        IntekSplashOverlay()
+                    }
+                }
             }
         }
     }
@@ -141,6 +166,72 @@ private fun generateLocalId(): String {
     val b = Random.nextInt(100, 999)
     val c = Random.nextInt(100, 999)
     return "$a-$b-$c"
+}
+
+@Composable
+private fun IntekSplashOverlay() {
+    val iconScale = remember { Animatable(0.72f) }
+    val contentAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            iconScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
+        contentAlpha.animateTo(1f, animationSpec = tween(450))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(IntekNavy),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.alpha(contentAlpha.value)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(116.dp)
+                    .scale(iconScale.value)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(IntekRoyalBlue.copy(alpha = 0.14f))
+                    .border(1.dp, IntekRoyalBlue.copy(alpha = 0.35f), RoundedCornerShape(28.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_intekdesk),
+                    contentDescription = "IntekDesk Logo",
+                    modifier = Modifier
+                        .size(92.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                )
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color.White)) { append("Intek") }
+                    withStyle(SpanStyle(color = IntekRoyalBlue)) { append("Desk") }
+                },
+                fontSize = 32.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "ANY DEVICE · ZERO LIMITS",
+                color = IntekSlate,
+                fontSize = 11.sp,
+                letterSpacing = 2.4.sp,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+    }
 }
 
 @Composable
@@ -204,24 +295,28 @@ private fun IntekDeskApp() {
             AppHeader(latestVersion = latestVersion, latestUrl = latestUrl)
             Spacer(modifier = Modifier.height(18.dp))
 
-            when (selectedTab) {
-                0 -> DevicesTab(
-                    myDeviceId = myDeviceId,
-                    serverAddr = serverAddr,
-                    onServerChange = { serverAddr = it },
-                    targetId = targetId,
-                    onTargetChange = { targetId = it },
-                    statusText = statusText,
-                    statusColor = statusColor,
-                    isBusy = isBusy,
-                    onStatusUpdate = { text, color, busy ->
-                        statusText = text
-                        statusColor = color
-                        isBusy = busy
+            Crossfade(targetState = selectedTab, animationSpec = tween(220), label = "tab") { currentTab ->
+                Column {
+                    when (currentTab) {
+                        0 -> DevicesTab(
+                            myDeviceId = myDeviceId,
+                            serverAddr = serverAddr,
+                            onServerChange = { serverAddr = it },
+                            targetId = targetId,
+                            onTargetChange = { targetId = it },
+                            statusText = statusText,
+                            statusColor = statusColor,
+                            isBusy = isBusy,
+                            onStatusUpdate = { text, color, busy ->
+                                statusText = text
+                                statusColor = color
+                                isBusy = busy
+                            }
+                        )
+                        1 -> ControlTab()
+                        2 -> SecurityTab(latestVersion = latestVersion, latestUrl = latestUrl)
                     }
-                )
-                1 -> ControlTab()
-                2 -> SecurityTab(latestVersion = latestVersion, latestUrl = latestUrl)
+                }
             }
         }
     }
