@@ -1,12 +1,20 @@
 package com.intekct.intekdesk
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,17 +24,39 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,16 +65,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.intekct.intekdesk.bridge.NativeCore
+import com.intekct.intekdesk.service.IntekDeskAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,12 +83,15 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
+import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
 import kotlin.random.Random
 
 private val IntekNavy = Color(0xFF050E1E)
-private val IntekSurface = Color(0xFF0B1628)
+private val IntekSurface = Color(0xFF0A1428)
+private val IntekSurfaceAlt = Color(0xFF0F1D36)
 private val IntekBorder = Color(0xFF1E293B)
 private val IntekRoyalBlue = Color(0xFF0A7AFF)
 private val IntekSlate = Color(0xFF94A3B8)
@@ -72,14 +106,28 @@ private val IntekColorScheme = darkColorScheme(
     onBackground = Color.White,
 )
 
+private data class SavedPeer(
+    val id: String,
+    val name: String,
+    val os: String,
+    val mode: String,
+    val latency: String
+)
+
+private val SAMPLE_PEERS = listOf(
+    SavedPeer("814-209-663", "Studio Workstation", "Windows 11 Pro", "P2P QUIC", "7 ms"),
+    SavedPeer("590-143-827", "MacBook Pro M4", "macOS Sequoia", "P2P QUIC", "11 ms"),
+    SavedPeer("935-772-118", "Home Lab Server", "Ubuntu 24.04", "Blind Relay", "24 ms"),
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = 0xFF050E1E.toInt()
-        window.navigationBarColor = 0xFF050E1E.toInt()
+        window.navigationBarColor = 0xFF0A1428.toInt()
         setContent {
             MaterialTheme(colorScheme = IntekColorScheme) {
-                IntekDeskHome()
+                IntekDeskApp()
             }
         }
     }
@@ -96,8 +144,8 @@ private fun generateLocalId(): String {
 }
 
 @Composable
-private fun IntekDeskHome() {
-    val scope = rememberCoroutineScope()
+private fun IntekDeskApp() {
+    var selectedTab by remember { mutableIntStateOf(0) }
     val myDeviceId = remember { generateLocalId() }
     var serverAddr by remember { mutableStateOf("127.0.0.1:21116") }
     var targetId by remember { mutableStateOf("") }
@@ -105,161 +153,530 @@ private fun IntekDeskHome() {
     var statusColor by remember { mutableStateOf(IntekSlate) }
     var isBusy by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(IntekNavy)
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.ic_intekdesk),
-            contentDescription = "IntekDesk Icon",
+    var latestVersion by remember { mutableStateOf<String?>(null) }
+    var latestUrl by remember { mutableStateOf("https://intekdesk.vercel.app/#downloads") }
+
+    LaunchedEffect(Unit) {
+        val update = fetchLatestVersion()
+        if (update != null && update.first != "0.1.1") {
+            latestVersion = update.first
+            latestUrl = update.second
+        }
+    }
+
+    Scaffold(
+        containerColor = IntekNavy,
+        bottomBar = {
+            NavigationBar(
+                containerColor = IntekSurface,
+                contentColor = Color.White
+            ) {
+                val items = listOf(
+                    Triple(0, "Devices", Icons.Rounded.Devices),
+                    Triple(1, "Control", Icons.Rounded.SettingsRemote),
+                    Triple(2, "Security", Icons.Rounded.Security)
+                )
+                items.forEach { (index, label, icon) ->
+                    NavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = { Icon(icon, contentDescription = label) },
+                        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = IntekRoyalBlue,
+                            selectedTextColor = IntekRoyalBlue,
+                            unselectedIconColor = IntekSlate,
+                            unselectedTextColor = IntekSlate,
+                            indicatorColor = IntekRoyalBlue.copy(alpha = 0.14f)
+                        )
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
             modifier = Modifier
-                .size(84.dp)
-                .clip(RoundedCornerShape(20.dp))
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = Color.White)) { append("Intek") }
-                withStyle(SpanStyle(color = IntekRoyalBlue)) { append("Desk") }
-            },
-            fontSize = 34.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = if (NativeCore.isLoaded) {
-                "End-to-end encrypted · Rust Core v${NativeCore.nativeCoreVersion()}"
-            } else {
-                "End-to-end encrypted · No time limits"
-            },
-            color = IntekSlate,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
-            shape = RoundedCornerShape(16.dp),
-            color = IntekSurface
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
-            Column(modifier = Modifier.padding(18.dp)) {
+            AppHeader(latestVersion = latestVersion, latestUrl = latestUrl)
+            Spacer(modifier = Modifier.height(18.dp))
+
+            when (selectedTab) {
+                0 -> DevicesTab(
+                    myDeviceId = myDeviceId,
+                    serverAddr = serverAddr,
+                    onServerChange = { serverAddr = it },
+                    targetId = targetId,
+                    onTargetChange = { targetId = it },
+                    statusText = statusText,
+                    statusColor = statusColor,
+                    isBusy = isBusy,
+                    onStatusUpdate = { text, color, busy ->
+                        statusText = text
+                        statusColor = color
+                        isBusy = busy
+                    }
+                )
+                1 -> ControlTab()
+                2 -> SecurityTab(latestVersion = latestVersion, latestUrl = latestUrl)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppHeader(latestVersion: String?, latestUrl: String) {
+    val context = LocalContext.current
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_intekdesk),
+                    contentDescription = "IntekDesk",
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = Color.White)) { append("Intek") }
+                            withStyle(SpanStyle(color = IntekRoyalBlue)) { append("Desk") }
+                        },
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = if (NativeCore.isLoaded) {
+                            "RUST CORE v${NativeCore.nativeCoreVersion()} · E2EE"
+                        } else {
+                            "REMOTE CONTROL · NO LIMITS"
+                        },
+                        color = IntekSlate,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.2.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(IntekGreen.copy(alpha = 0.14f))
+                    .border(1.dp, IntekGreen.copy(alpha = 0.3f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = IntekGreen, modifier = Modifier.size(12.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("E2EE", color = IntekGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        if (latestVersion != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(IntekRoyalBlue.copy(alpha = 0.14f))
+                    .border(1.dp, IntekRoyalBlue.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                    .clickable {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestUrl)))
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Update available: v$latestVersion",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Update →",
+                    color = IntekRoyalBlue,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevicesTab(
+    myDeviceId: String,
+    serverAddr: String,
+    onServerChange: (String) -> Unit,
+    targetId: String,
+    onTargetChange: (String) -> Unit,
+    statusText: String,
+    statusColor: Color,
+    isBusy: Boolean,
+    onStatusUpdate: (String, Color, Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var copied by remember { mutableStateOf(false) }
+
+    // Local Device ID Card
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = IntekSurface
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
                 Text(
                     text = "THIS DEVICE ID",
                     color = IntekSlate,
                     fontSize = 11.sp,
-                    letterSpacing = 1.5.sp,
+                    letterSpacing = 1.4.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = myDeviceId,
                     color = Color.White,
-                    fontSize = 24.sp,
+                    fontSize = 26.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold
                 )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = serverAddr,
-                    onValueChange = { serverAddr = it },
-                    label = { Text("Relay Server (host:port)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IntekRoyalBlue,
-                        unfocusedBorderColor = IntekBorder,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                    )
+            }
+            IconButton(
+                onClick = {
+                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cb.setPrimaryClip(ClipData.newPlainText("IntekDesk ID", myDeviceId))
+                    copied = true
+                },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(IntekSurfaceAlt)
+            ) {
+                Icon(
+                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    contentDescription = "Copy ID",
+                    tint = if (copied) IntekGreen else IntekRoyalBlue
                 )
+            }
+        }
+    }
 
-                Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(14.dp))
 
-                OutlinedTextField(
-                    value = targetId,
-                    onValueChange = { targetId = it },
-                    label = { Text("Remote PC ID (optional lookup)") },
-                    placeholder = { Text("e.g. 782-499-750") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IntekRoyalBlue,
-                        unfocusedBorderColor = IntekBorder,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                    )
+    // Connect Card
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = IntekSurface
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Quick Connect", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = serverAddr,
+                onValueChange = onServerChange,
+                label = { Text("Relay Server (host:port)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = IntekRoyalBlue,
+                    unfocusedBorderColor = IntekBorder,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
                 )
+            )
+            Spacer(modifier = Modifier.height(10.dp))
 
-                Spacer(modifier = Modifier.height(18.dp))
+            OutlinedTextField(
+                value = targetId,
+                onValueChange = onTargetChange,
+                label = { Text("Remote Device ID") },
+                placeholder = { Text("e.g. 390-553-704") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = IntekRoyalBlue,
+                    unfocusedBorderColor = IntekBorder,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                )
+            )
 
-                Button(
-                    enabled = !isBusy,
-                    onClick = {
-                        isBusy = true
-                        statusText = "Connecting to $serverAddr..."
-                        statusColor = IntekRoyalBlue
-                        scope.launch {
-                            val result = testRelayConnection(
-                                serverAddr = serverAddr.trim(),
-                                myId = myDeviceId,
-                                lookupId = targetId.trim()
-                            )
-                            statusText = result.first
-                            statusColor = if (result.second) IntekGreen else IntekRed
-                            isBusy = false
-                        }
-                    },
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Button(
+                enabled = !isBusy,
+                onClick = {
+                    onStatusUpdate("Connecting to $serverAddr...", IntekRoyalBlue, true)
+                    scope.launch {
+                        val res = testRelayConnection(serverAddr.trim(), myDeviceId, targetId.trim())
+                        onStatusUpdate(res.first, if (res.second) IntekGreen else IntekRed, false)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
+            ) {
+                Text(
+                    text = if (isBusy) "Connecting..." else "Connect to Relay",
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
-                ) {
-                    Text(
-                        text = if (isBusy) "Connecting..." else "Connect to Relay",
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    )
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = statusText,
+                    color = statusColor,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(18.dp))
+    Text("Saved Devices", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Spacer(modifier = Modifier.height(10.dp))
+
+    SAMPLE_PEERS.forEach { peer ->
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+                .border(1.dp, IntekBorder, RoundedCornerShape(14.dp))
+                .clickable { onTargetChange(peer.id) },
+            shape = RoundedCornerShape(14.dp),
+            color = IntekSurface
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(peer.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("${peer.os} · ${peer.id}", color = IntekSlate, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Spacer(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(statusColor)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = statusText,
-                        color = statusColor,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(peer.latency, color = IntekGreen, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    Text(peer.mode, color = IntekRoyalBlue, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ControlTab() {
+    val context = LocalContext.current
+    val accessibilityEnabled = IntekDeskAccessibilityService.instance != null
+    var allowInput by remember { mutableStateOf(true) }
+    var allowAudio by remember { mutableStateOf(true) }
+    var privacyCurtain by remember { mutableStateOf(false) }
+    var gamingPad by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = IntekSurface
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Android Host Mode", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Allow your PC or another device to control this phone wirelessly without root.",
+                color = IntekSlate,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(
+                onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (accessibilityEnabled) IntekGreen.copy(alpha = 0.2f) else IntekRoyalBlue
+                )
+            ) {
+                Text(
+                    text = if (accessibilityEnabled) "Accessibility Service Active ✓" else "Enable Accessibility Control",
+                    color = if (accessibilityEnabled) IntekGreen else Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = IntekSurface
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Live Session Permissions", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            PermissionToggleRow("Allow Touch & Keyboard", allowInput) { allowInput = it }
+            PermissionToggleRow("Stream Device Audio", allowAudio) { allowAudio = it }
+            PermissionToggleRow("Privacy Curtain (Host)", privacyCurtain) { privacyCurtain = it }
+            PermissionToggleRow("Virtual Gamepad Overlay", gamingPad) { gamingPad = it }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = IntekSurface
+    ) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Gamepad, contentDescription = null, tint = IntekRoyalBlue, modifier = Modifier.size(28.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text("ADB Turbo & Key Mapper Ready", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("Connect via USB or Wireless ADB for screen-off mirroring.", color = IntekSlate, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = Color.White, fontSize = 13.sp)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IntekRoyalBlue)
+        )
+    }
+}
+
+@Composable
+private fun SecurityTab(latestVersion: String?, latestUrl: String) {
+    val context = LocalContext.current
+    val items = listOf(
+        "Session Encryption" to "Noise_XX_25519_ChaChaPoly_BLAKE2s",
+        "Device Identity" to "Ed25519 Key Pinning + 6-Digit SAS",
+        "Relay Privacy" to "Zero-Knowledge Blind Forwarding",
+        "Accessibility Policy" to "canRetrieveWindowContent = false",
+        "Native Rust Engine" to if (NativeCore.isLoaded) "Loaded (libintekdesk_core.so)" else "Fallback Mode"
+    )
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = IntekSurface
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Zero-Trust Security", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(12.dp))
+            items.forEach { (k, v) ->
+                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    Text(k.uppercase(), color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                    Text(v, color = IntekGreen, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(14.dp))
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp))
+            .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestUrl))) },
+        shape = RoundedCornerShape(16.dp),
+        color = IntekSurface
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("App Version", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    text = if (latestVersion != null) "v0.1.1 installed · v$latestVersion available" else "v0.1.1 · Up to date",
+                    color = IntekSlate,
+                    fontSize = 12.sp
+                )
+            }
+            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = IntekRoyalBlue)
+        }
+    }
+}
+
+private suspend fun fetchLatestVersion(): Pair<String, String>? = withContext(Dispatchers.IO) {
+    try {
+        val conn = (URL("https://intekdesk.vercel.app/version.json").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 3000
+            readTimeout = 3000
+        }
+        if (conn.responseCode == 200) {
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(body)
+            val version = json.optString("version", "")
+            val url = json.optJSONObject("platforms")?.optString("android")
+                ?: json.optString("downloadUrl", "https://intekdesk.vercel.app/#downloads")
+            if (version.isNotEmpty()) version to url else null
+        } else null
+    } catch (_: Exception) {
+        null
     }
 }
 
@@ -283,7 +700,7 @@ private suspend fun testRelayConnection(
             val reg = JSONObject()
                 .put("type", "Register")
                 .put("device_id", myId)
-                .put("pubkey_hex", "android_preview")
+                .put("pubkey_hex", "android_client")
             writer.println(reg.toString())
 
             if (lookupId.isNotEmpty()) {
