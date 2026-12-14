@@ -11,6 +11,10 @@ target/
 .env
 .env.local
 
-# OS / Editor
+# OS / Editor / Android build cache
 .DS_Store
 Thumbs.db
+.vscode/
+android/.gradle/
+android/build/
+android/app/build/
