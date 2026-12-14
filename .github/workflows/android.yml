@@ -5,18 +5,24 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - 'core/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
 jobs:
   build-apk:
-    name: Build Android Debug APK
+    name: Build Android APK (Rust + Compose)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up Rust with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -24,12 +30,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android NDK & cargo-ndk
+        uses: android-actions/setup-android@v3
+
+      - name: Build native libintekdesk_core.so for Android
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          cargo install cargo-ndk --locked
+          ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.2.12479018" cargo ndk -t arm64-v8a -t armeabi-v7a -o android/app/src/main/jniLibs build --release -p intekdesk-core
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
       - name: Assemble Debug APK
+        working-directory: android
         run: gradle assembleDebug --no-daemon
 
       - name: Upload APK artifact

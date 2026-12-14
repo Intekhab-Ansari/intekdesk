@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.intekct.intekdesk.bridge.NativeCore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,6 +86,9 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun generateLocalId(): String {
+    if (NativeCore.isLoaded) {
+        return NativeCore.nativeGenerateDeviceId()
+    }
     val a = Random.nextInt(100, 999)
     val b = Random.nextInt(100, 999)
     val c = Random.nextInt(100, 999)
@@ -131,7 +135,11 @@ private fun IntekDeskHome() {
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "End-to-end encrypted · No time limits",
+            text = if (NativeCore.isLoaded) {
+                "End-to-end encrypted · Rust Core v${NativeCore.nativeCoreVersion()}"
+            } else {
+                "End-to-end encrypted · No time limits"
+            },
             color = IntekSlate,
             fontSize = 13.sp,
             textAlign = TextAlign.Center

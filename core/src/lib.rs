@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+pub mod android_jni;
 pub mod chunk;
 pub mod crypto;
 pub mod identity;
