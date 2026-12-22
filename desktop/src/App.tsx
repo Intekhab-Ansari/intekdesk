@@ -224,33 +224,47 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 p-5 lg:p-8">
+        {/* Top Status Strip */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#08101F]/90 px-4 py-2.5 text-xs backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            <span className="font-medium text-slate-200">Relay Ready · Zero-Knowledge E2EE</span>
+            <span className="hidden text-slate-600 sm:inline">|</span>
+            <span className="hidden font-mono text-slate-400 sm:inline">Noise_XX_25519</span>
+          </div>
+          <span className="rounded-full bg-[#0A7AFF]/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#60A5FA] ring-1 ring-[#0A7AFF]/30">
+            Unlimited Time
+          </span>
+        </div>
+
         {showBanner && updateManifest && (
           <UpdateBanner manifest={updateManifest} onDismiss={dismissUpdate} />
         )}
 
-        {/* Hero Banner */}
-        <div className="glass-card relative mb-6 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-r from-[#061020] via-[#0A1830] to-[#050C1A] px-6 py-5">
-          <div className="flex flex-col gap-2">
+        {/* Hero Quick-Connect Banner */}
+        <div className="glass-card relative mb-7 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border-[#0A7AFF]/25 bg-gradient-to-r from-[#071429] via-[#0B1B36] to-[#061020] px-6 py-6">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#0A7AFF]/15 blur-3xl" />
+          <div className="relative flex flex-col gap-2.5">
             <img
               src="/intekdesk-logo-dark.svg"
               alt="IntekDesk Remote Control"
               className="h-14 w-auto sm:h-16"
             />
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0A7AFF]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#5BA8FF] ring-1 ring-[#0A7AFF]/35">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0A7AFF]/15 px-3 py-0.5 text-[11px] font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/35">
               <Globe className="h-3 w-3" /> Windows · macOS · Linux · Android
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="relative flex flex-wrap items-center gap-2.5">
             <input
               value={remoteId}
               onChange={(e) => setRemoteId(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
-              placeholder="Enter Remote ID…"
-              className="w-44 rounded-xl border border-white/15 bg-obsidian/90 px-3 py-2 font-mono text-sm text-white placeholder-slate-500 focus:border-[#0A7AFF] focus:outline-none sm:w-52"
+              placeholder="Enter Remote ID (e.g. 814-209-663)"
+              className="w-56 rounded-xl border border-white/15 bg-obsidian/90 px-3.5 py-2.5 font-mono text-sm text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:outline-none sm:w-64"
             />
             <button
               onClick={handleQuickConnect}
-              className="flex items-center gap-1.5 rounded-xl bg-[#0A7AFF] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1E88FF]"
+              className="flex items-center gap-1.5 rounded-xl bg-[#0A7AFF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.35)] transition hover:-translate-y-0.5 hover:bg-[#1E88FF]"
             >
               Connect <ArrowRight className="h-4 w-4" />
             </button>
@@ -289,7 +303,7 @@ export default function App() {
               {filteredDevices.map((device) => (
                 <div
                   key={device.id}
-                  className="glass-card group rounded-2xl p-5 transition hover:border-cyanGlow/40"
+                  className="glass-card group rounded-2xl p-5 transition hover:-translate-y-0.5 hover:border-[#0A7AFF]/45 hover:shadow-[0_14px_38px_-12px_rgba(10,122,255,0.28)]"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3.5">

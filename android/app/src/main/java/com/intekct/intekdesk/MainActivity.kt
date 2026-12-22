@@ -504,6 +504,40 @@ private fun DevicesTab(
 
     Spacer(modifier = Modifier.height(14.dp))
 
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .border(1.dp, IntekBorder, RoundedCornerShape(14.dp)),
+            shape = RoundedCornerShape(14.dp),
+            color = IntekSurface
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("TRANSPORT", color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text("Direct P2P / Relay", color = IntekGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .border(1.dp, IntekBorder, RoundedCornerShape(14.dp)),
+            shape = RoundedCornerShape(14.dp),
+            color = IntekSurface
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("SESSION LIMIT", color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text("Unlimited", color = IntekRoyalBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(14.dp))
+
     // Connect Card
     Surface(
         modifier = Modifier
