@@ -12,19 +12,22 @@ export function Hero() {
   const { versionLabel } = useReleaseInfo();
 
   return (
-    <section className="border-b border-slate-200 bg-gradient-to-b from-slate-50 via-white to-white pb-16 pt-14 sm:pb-24 sm:pt-20">
-      <div className="section-shell">
+    <section className="hero-grid-bg relative overflow-hidden border-b border-slate-200 bg-gradient-to-b from-slate-50/90 via-white to-white pb-20 pt-14 sm:pb-24 sm:pt-20">
+      <div className="pointer-events-none absolute left-1/2 top-0 h-72 w-[720px] -translate-x-1/2 rounded-full bg-royal/[0.06] blur-3xl" />
+      <div className="section-shell relative">
         <div className="mx-auto max-w-3xl text-center">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-medium text-slate-600 shadow-sm">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur">
             <span className="h-2 w-2 rounded-full bg-royal" />
             <span>Intek CT Engineering</span>
             <span className="text-slate-300">|</span>
-            <span className="font-mono text-slate-500">{versionLabel}</span>
+            <span className="font-mono font-semibold text-ink">{versionLabel}</span>
           </div>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl lg:text-6xl">
             Remote control for every device.{' '}
-            <span className="text-royal">No time limits.</span>
+            <span className="bg-gradient-to-r from-royal to-[#0052CC] bg-clip-text text-transparent">
+              No time limits.
+            </span>
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
@@ -36,23 +39,23 @@ export function Hero() {
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a
               href="#downloads"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-royal px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-royalHover sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-royal px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.28)] transition hover:-translate-y-0.5 hover:bg-royalHover sm:w-auto"
             >
               {detected.primary.label}
-              <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-medium">
+              <span className="rounded-md bg-white/20 px-2 py-0.5 text-[11px] font-medium">
                 {detected.primary.format}
               </span>
             </a>
             <a
               href="#downloads"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-ink transition hover:border-slate-400 hover:bg-slate-50 sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-semibold text-ink shadow-sm transition hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 sm:w-auto"
             >
               All platforms
               <ArrowDownRight className="h-4 w-4 text-slate-500" />
             </a>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5 text-royal" /> Noise XX E2EE
             </span>
@@ -62,13 +65,16 @@ export function Hero() {
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5 text-royal" /> Zero session caps
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="h-3.5 w-3.5 text-royal" /> SHA-256 verified builds
+            </span>
           </div>
         </div>
 
         {/* Clean product preview mockup built in pure CSS */}
-        <div className="mx-auto mt-14 max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-ink shadow-[0_24px_60px_-20px_rgba(5,14,30,0.28)]">
-          <div className="flex items-center justify-between border-b border-white/10 bg-[#071122] px-4 py-2.5">
-            <div className="flex items-center gap-2">
+        <div className="mx-auto mt-14 max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-ink shadow-[0_28px_70px_-20px_rgba(5,14,30,0.34)]">
+          <div className="flex items-center justify-between border-b border-white/10 bg-[#071122] px-4 py-3">
+            <div className="flex items-center gap-2.5">
               <img
                 src="/intekdesk-icon.svg"
                 alt=""
@@ -82,8 +88,10 @@ export function Hero() {
               <span className="text-sky-400">120 FPS</span>
               <span className="text-slate-600">|</span>
               <span className="text-emerald-400">8 ms</span>
+              <span className="hidden text-slate-600 sm:inline">|</span>
+              <span className="hidden text-slate-300 sm:inline">32× RLE</span>
               <span className="text-slate-600">|</span>
-              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-300 ring-1 ring-emerald-500/30">
                 <Lock className="h-2.5 w-2.5" /> E2EE
               </span>
             </div>

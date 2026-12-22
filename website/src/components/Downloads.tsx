@@ -65,10 +65,10 @@ export function Downloads() {
             return (
               <article
                 key={platform.id}
-                className={`flex flex-col rounded-xl border bg-white p-6 transition ${
+                className={`flex flex-col rounded-2xl border bg-white p-6 transition hover:-translate-y-0.5 ${
                   isRecommended
-                    ? 'border-royal shadow-[0_8px_30px_rgba(10,122,255,0.12)]'
-                    : 'border-slate-200 hover:border-slate-300'
+                    ? 'border-royal shadow-[0_12px_36px_rgba(10,122,255,0.14)] ring-1 ring-royal/20'
+                    : 'border-slate-200 hover:border-slate-300 hover:shadow-md'
                 }`}
               >
                 <div className="mb-4 flex items-start justify-between">

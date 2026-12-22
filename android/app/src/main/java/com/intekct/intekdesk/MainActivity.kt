@@ -50,9 +50,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -258,29 +255,60 @@ private fun IntekDeskApp() {
     Scaffold(
         containerColor = IntekNavy,
         bottomBar = {
-            NavigationBar(
-                containerColor = IntekSurface,
-                contentColor = Color.White
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                contentAlignment = Alignment.Center
             ) {
-                val items = listOf(
-                    Triple(0, "Devices", Icons.Rounded.Devices),
-                    Triple(1, "Control", Icons.Rounded.SettingsRemote),
-                    Triple(2, "Security", Icons.Rounded.Security)
-                )
-                items.forEach { (index, label, icon) ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = IntekRoyalBlue,
-                            selectedTextColor = IntekRoyalBlue,
-                            unselectedIconColor = IntekSlate,
-                            unselectedTextColor = IntekSlate,
-                            indicatorColor = IntekRoyalBlue.copy(alpha = 0.14f)
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = IntekSurface,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, IntekBorder, RoundedCornerShape(24.dp))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val items = listOf(
+                            Triple(0, "Devices", Icons.Rounded.Devices),
+                            Triple(1, "Control", Icons.Rounded.SettingsRemote),
+                            Triple(2, "Security", Icons.Rounded.Security)
                         )
-                    )
+                        items.forEach { (index, label, icon) ->
+                            val selected = selectedTab == index
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (selected) IntekRoyalBlue else Color.Transparent)
+                                    .clickable { selectedTab = index }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = if (selected) Color.White else IntekSlate,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                if (selected) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = label,
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
