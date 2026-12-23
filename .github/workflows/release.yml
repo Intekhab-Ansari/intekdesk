@@ -21,7 +21,11 @@ jobs:
       - name: Package artifacts & SHA-256 checksums
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
+          New-Item -ItemType Directory -Force staging, dist | Out-Null
+          Copy-Item target/release/intekdesk-host.exe staging/intekdesk-host.exe
+          Copy-Item target/release/intekdesk-server.exe staging/intekdesk-server.exe
+          Get-FileHash staging/* -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content staging/SHA256SUMS.txt
+          Compress-Archive -Path staging/* -DestinationPath dist/intekdesk-windows-x64.zip -Force
           Copy-Item target/release/intekdesk-host.exe dist/intekdesk-host-windows-x64.exe
           Copy-Item target/release/intekdesk-server.exe dist/intekdesk-server-windows-x64.exe
           Get-FileHash dist/* -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content dist/SHA256SUMS-windows.txt

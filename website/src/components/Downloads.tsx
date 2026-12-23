@@ -4,6 +4,7 @@ import {
   Laptop,
   Monitor,
   Server,
+  ShieldCheck,
   Smartphone,
   Terminal,
 } from 'lucide-react';
@@ -130,6 +131,27 @@ export function Downloads() {
               </article>
             );
           })}
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-xs text-slate-600">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-royal" />
+            <span>
+              <strong className="text-ink">Open-source alpha builds:</strong>{' '}
+              Every release includes <code className="font-mono text-ink">SHA256SUMS</code>{' '}
+              checksums. Until EV code-signing &amp; Play Store publishing are
+              added, Windows SmartScreen or Android may show a standard
+              &ldquo;unrecognized/unknown developer&rdquo; prompt.
+            </span>
+          </div>
+          <a
+            href="https://github.com/Intekhab-Ansari/intekdesk/releases"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-royal hover:underline"
+          >
+            Verify SHA-256 Checksums →
+          </a>
         </div>
       </div>
     </section>
