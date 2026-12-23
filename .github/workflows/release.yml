@@ -76,14 +76,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Assemble Debug APK
+      - name: Assemble Release or Debug APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon
-      - name: Package APK & SHA-256 checksum
-        working-directory: android
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/intekdesk-android.apk
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > /tmp/intekdesk-release.jks
+            export ANDROID_KEYSTORE_PATH=/tmp/intekdesk-release.jks
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk dist/intekdesk-android.apk
+          else
+            gradle assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk dist/intekdesk-android.apk
+          fi
           (cd dist && sha256sum intekdesk-android.apk > SHA256SUMS-android.txt)
       - uses: actions/upload-artifact@v4
         with:
