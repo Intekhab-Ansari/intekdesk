@@ -1,18 +1,18 @@
 {
-  "version": "0.2.12",
+  "version": "0.2.13",
   "releaseDate": "2026-12-27",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.12",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.13",
   "notes": [
-    "IntekDesk v0.2.12 — Minimize screen-sharing overlay to use normal app with front Stop banner.",
-    "Silent IMPORTANCE_MIN foreground notification with 1-tap Stop action.",
-    "Single-click arrow pointer on Desktop + ON_RESUME Remote Touch refresh on Android."
+    "IntekDesk v0.2.13 — Fast OkHttp HTTP/2 + 128KB APK download & native Android PackageInstaller.",
+    "Clear, simple in-app error messages for any installation failure (storage, signature conflict, permission, cancelled).",
+    "Minimize to App + front Stop banner + single-click Desktop pointer."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.12/intekdesk-windows-x64.zip",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.12",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.12/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.12/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.12"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.13/intekdesk-windows-x64.zip",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.13",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.13/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.13/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.13"
   }
 }

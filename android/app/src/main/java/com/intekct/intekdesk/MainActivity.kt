@@ -1,10 +1,14 @@
 package com.intekct.intekdesk
 
 import android.app.Activity
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
@@ -1699,21 +1703,87 @@ private suspend fun downloadAndInstallApk(
                 return@withContext
             }
 
-            val apkUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                outFile
-            )
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
             withContext(Dispatchers.Main) {
-                onProgress(
-                    1f,
-                    "Installer opened. If Android says 'package conflicts', uninstall the older app once (v0.2.7+ updates cleanly)."
-                )
-                context.startActivity(installIntent)
+                onProgress(0.95f, "Installing update...")
+            }
+
+            val pkgInstaller = context.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            val sessionId = pkgInstaller.createSession(params)
+            val actionName = "${context.packageName}.INSTALL_STATUS_${System.currentTimeMillis()}"
+
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context, intent: Intent) {
+                    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
+                    if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                        val confirmIntent: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                        }
+                        if (confirmIntent != null) {
+                            confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            ctx.startActivity(confirmIntent)
+                        }
+                        return
+                    }
+
+                    try {
+                        context.applicationContext.unregisterReceiver(this)
+                    } catch (_: Exception) {
+                    }
+
+                    when (status) {
+                        PackageInstaller.STATUS_SUCCESS -> {
+                            onProgress(1f, "Installed! Reopen IntekDesk if it doesn't restart.")
+                        }
+                        PackageInstaller.STATUS_FAILURE_CONFLICT -> {
+                            onError("Update blocked: Older version has a different signature. Uninstall IntekDesk once, then install v0.2.13+ (future updates will work in 1 tap).")
+                        }
+                        PackageInstaller.STATUS_FAILURE_STORAGE -> {
+                            onError("Not enough storage space on your phone. Free up ~50 MB and try again.")
+                        }
+                        PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                            onError("Installation was cancelled.")
+                        }
+                        PackageInstaller.STATUS_FAILURE_BLOCKED -> {
+                            onError("Blocked by phone security. Enable 'Allow from this source' for IntekDesk and retry.")
+                        }
+                        PackageInstaller.STATUS_FAILURE_INVALID -> {
+                            onError("Downloaded update file was invalid. Tap Update Now to try again.")
+                        }
+                        else -> {
+                            val rawMsg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Unknown error"
+                            onError("Installation failed: $rawMsg")
+                        }
+                    }
+                }
+            }
+
+            val filter = IntentFilter(actionName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                context.applicationContext.registerReceiver(receiver, filter)
+            }
+
+            pkgInstaller.openSession(sessionId).use { session ->
+                session.openWrite("intekdesk-update.apk", 0, downloaded).use { out ->
+                    outFile.inputStream().buffered(128 * 1024).use { input ->
+                        input.copyTo(out, 128 * 1024)
+                    }
+                    session.fsync(out)
+                }
+                val callbackIntent = Intent(actionName).setPackage(context.packageName)
+                val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                val statusPending = PendingIntent.getBroadcast(context, sessionId, callbackIntent, piFlags)
+                session.commit(statusPending.intentSender)
             }
         }
     } catch (e: Exception) {
