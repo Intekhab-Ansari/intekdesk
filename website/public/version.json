@@ -1,18 +1,18 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "releaseDate": "2026-12-27",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.1",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.2",
   "notes": [
-    "IntekDesk v0.2.1 — Live E2EE PC screen streaming & touch-to-mouse control on Android!",
-    "Full Noise_XX session handshake, SAS verification HUD, and native RLE video decoding in libintekdesk_core.so.",
-    "Includes --allow-input host opt-in and Lock PC quick security control."
+    "IntekDesk v0.2.2 — Native Windows Tauri Desktop App (.exe / .msi) + universal Android 8.0+ APK.",
+    "In-app progress bar updaters on both Desktop and Android (no GitHub redirect).",
+    "Changeable cryptographic Device IDs, Wi-Fi 0.0.0.0 relay binding, and real saved devices list."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-windows-x64.zip",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.1",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.1"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-windows-x64.zip",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.2",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.2"
   }
 }

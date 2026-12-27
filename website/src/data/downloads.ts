@@ -18,7 +18,7 @@ export interface PlatformDownload {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.2.1';
+export const APP_VERSION = 'v0.2.2';
 export const GITHUB_RELEASES_URL = 'https://github.com/Intekhab-Ansari/intekdesk/releases';
 
 /**
@@ -35,7 +35,7 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       arch: 'x64',
       format: '.zip (Host + Server)',
       size: '~3 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-windows-x64.zip',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-windows-x64.zip',
     },
     secondary: {
       label: 'MSI Enterprise',
@@ -77,7 +77,7 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       arch: 'x86_64',
       format: 'Binary',
       size: '~2 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-host-linux-x64',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-host-linux-x64',
     },
     secondary: {
       label: 'Debian / Ubuntu',
@@ -98,7 +98,7 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       arch: 'arm64 + armv7',
       format: '.apk',
       size: '~53 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-android.apk',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-android.apk',
     },
     secondary: {
       label: 'ADB Turbo Bridge',
