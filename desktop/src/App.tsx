@@ -21,8 +21,8 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { APP_VERSION } from './config/appMeta';
 import { useUpdateCheck } from './hooks/useUpdateCheck';
 import {
-  MOCK_AUDIT_LOG,
-  MOCK_DEVICES,
+  DEFAULT_SAVED_DEVICES,
+  INITIAL_AUDIT_LOG,
   MY_DEVICE_ID,
   MY_FINGERPRINT,
 } from './data/mockDevices';
@@ -44,6 +44,14 @@ function PlatformIcon({ platform }: { platform: Platform }) {
 }
 
 export default function App() {
+  const [devices, setDevices] = useState<Device[]>(() => {
+    try {
+      const saved = localStorage.getItem('intekdesk_saved_devices');
+      return saved ? (JSON.parse(saved) as Device[]) : DEFAULT_SAVED_DEVICES;
+    } catch {
+      return DEFAULT_SAVED_DEVICES;
+    }
+  });
   const [tab, setTab] = useState<Tab>('devices');
   const [search, setSearch] = useState('');
   const [remoteId, setRemoteId] = useState('');
@@ -67,7 +75,7 @@ export default function App() {
     autoLockOnDisconnect: true,
   });
 
-  const filteredDevices = MOCK_DEVICES.filter(
+  const filteredDevices = devices.filter(
     (d) =>
       d.name.toLowerCase().includes(search.toLowerCase()) ||
       d.id.includes(search) ||
@@ -125,7 +133,7 @@ export default function App() {
         </div>
       )}
       {/* Sidebar */}
-      <aside className="glass-card flex w-full shrink-0 flex-col border-b border-white/10 p-5 lg:w-72 lg:border-b-0 lg:border-r">
+      <aside className="glass-card flex w-full shrink-0 flex-col border-b border-white/10 p-5 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r">
         <div className="mb-6 flex items-center gap-3">
           <img
             src="/intekdesk-icon.svg"
@@ -299,6 +307,15 @@ export default function App() {
               </div>
             </div>
 
+            {filteredDevices.length === 0 ? (
+              <div className="glass-card rounded-2xl border-dashed border-white/15 p-8 text-center">
+                <Monitor className="mx-auto mb-3 h-10 w-10 text-[#0A7AFF]/80" />
+                <h3 className="text-base font-semibold text-white">No paired devices yet</h3>
+                <p className="mx-auto mt-1 max-w-md text-xs text-slate-400">
+                  Enter a Remote ID above (from your phone or another PC running IntekDesk) and click <strong className="text-white">Connect</strong> to pair and save it here.
+                </p>
+              </div>
+            ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {filteredDevices.map((device) => (
                 <div
@@ -351,6 +368,7 @@ export default function App() {
                 </div>
               ))}
             </div>
+            )}
           </section>
         )}
 
@@ -363,7 +381,7 @@ export default function App() {
                 Zero-Trust Mode Active — Noise_XX_25519_ChaChaPoly_BLAKE2s
               </div>
               <div className="divide-y divide-white/10">
-                {MOCK_AUDIT_LOG.map((entry) => (
+                {INITIAL_AUDIT_LOG.map((entry) => (
                   <div
                     key={entry.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
@@ -415,6 +433,12 @@ docker compose up -d
         device={pairingDevice}
         onClose={() => setPairingDevice(null)}
         onApprove={(dev) => {
+          setDevices((prev) => {
+            const exists = prev.some((d) => d.id === dev.id);
+            const next = exists ? prev : [dev, ...prev];
+            localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
+            return next;
+          });
           setPairingDevice(null);
           setActiveDevice(dev);
         }}
