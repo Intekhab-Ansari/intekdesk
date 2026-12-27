@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.intekct.intekdesk.bridge.NativeCore
 import com.intekct.intekdesk.service.IntekDeskAccessibilityService
+import com.intekct.intekdesk.ui.RemoteSessionOverlay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -240,6 +241,7 @@ private fun IntekDeskApp() {
     var statusText by remember { mutableStateOf("Ready to connect") }
     var statusColor by remember { mutableStateOf(IntekSlate) }
     var isBusy by remember { mutableStateOf(false) }
+    var activeSessionPeer by remember { mutableStateOf<String?>(null) }
 
     var latestVersion by remember { mutableStateOf<String?>(null) }
     var latestUrl by remember { mutableStateOf("https://intekdesk.vercel.app/#downloads") }
@@ -339,6 +341,9 @@ private fun IntekDeskApp() {
                                 statusText = text
                                 statusColor = color
                                 isBusy = busy
+                            },
+                            onLaunchStream = { peerId ->
+                                if (peerId.isNotBlank()) activeSessionPeer = peerId.trim()
                             }
                         )
                         1 -> ControlTab()
@@ -347,6 +352,15 @@ private fun IntekDeskApp() {
                 }
             }
         }
+    }
+
+    activeSessionPeer?.let { peer ->
+        RemoteSessionOverlay(
+            myDeviceId = myDeviceId,
+            serverAddr = serverAddr.trim(),
+            targetId = peer,
+            onClose = { activeSessionPeer = null }
+        )
     }
 }
 
@@ -447,7 +461,8 @@ private fun DevicesTab(
     statusText: String,
     statusColor: Color,
     isBusy: Boolean,
-    onStatusUpdate: (String, Color, Boolean) -> Unit
+    onStatusUpdate: (String, Color, Boolean) -> Unit,
+    onLaunchStream: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -585,10 +600,14 @@ private fun DevicesTab(
             Button(
                 enabled = !isBusy,
                 onClick = {
-                    onStatusUpdate("Connecting to $serverAddr...", IntekRoyalBlue, true)
-                    scope.launch {
-                        val res = testRelayConnection(serverAddr.trim(), myDeviceId, targetId.trim())
-                        onStatusUpdate(res.first, if (res.second) IntekGreen else IntekRed, false)
+                    if (targetId.isNotBlank() && NativeCore.isLoaded) {
+                        onLaunchStream(targetId)
+                    } else {
+                        onStatusUpdate("Connecting to $serverAddr...", IntekRoyalBlue, true)
+                        scope.launch {
+                            val res = testRelayConnection(serverAddr.trim(), myDeviceId, targetId.trim())
+                            onStatusUpdate(res.first, if (res.second) IntekGreen else IntekRed, false)
+                        }
                     }
                 },
                 modifier = Modifier
@@ -598,7 +617,11 @@ private fun DevicesTab(
                 colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
             ) {
                 Text(
-                    text = if (isBusy) "Connecting..." else "Connect to Relay",
+                    text = when {
+                        isBusy -> "Connecting..."
+                        targetId.isNotBlank() && NativeCore.isLoaded -> "Start Live E2EE Stream"
+                        else -> "Connect to Relay"
+                    },
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp

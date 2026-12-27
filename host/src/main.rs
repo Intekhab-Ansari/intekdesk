@@ -132,7 +132,10 @@ async fn main() -> anyhow::Result<()> {
 
     info!("Registered as {device_id}. Waiting for encrypted peer handshake...");
 
-    let mut perms = PermissionSet::default();
+    let mut perms = PermissionSet {
+        control_input: std::env::args().any(|a| a == "--allow-input"),
+        ..PermissionSet::default()
+    };
     let max_width: u32 = std::env::var("INTEKDESK_WIDTH")
         .ok()
         .and_then(|v| v.parse().ok())
