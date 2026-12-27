@@ -36,7 +36,7 @@ struct JniNativeInterface {
     get_array_length: unsafe extern "system" fn(env: JniEnv, array: JByteArray) -> JSize,
     _pad3: [*mut c_void; 4],
     new_byte_array: unsafe extern "system" fn(env: JniEnv, len: JSize) -> JByteArray,
-    _pad4: [*mut c_void; 8],
+    _pad4: [*mut c_void; 7],
     get_byte_array_elements:
         unsafe extern "system" fn(env: JniEnv, array: JByteArray, is_copy: *mut u8) -> *mut i8,
     _pad5: [*mut c_void; 7],
