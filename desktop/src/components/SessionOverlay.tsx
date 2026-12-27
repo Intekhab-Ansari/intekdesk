@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  ArrowLeft,
   EyeOff,
   Gamepad2,
+  Home,
+  Layers,
   Lock,
   Monitor,
   MousePointer2,
@@ -11,11 +14,14 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { RemoteFrame } from '../hooks/useRelayClient';
 import { Device, SessionPermissions } from '../types';
 
 interface SessionOverlayProps {
   device: Device;
   permissions: SessionPermissions;
+  remoteFrame: RemoteFrame | null;
+  onSendControl: (payload: Record<string, unknown>) => void;
   onTogglePermission: (key: keyof SessionPermissions) => void;
   onDisconnect: () => void;
 }
@@ -23,11 +29,25 @@ interface SessionOverlayProps {
 export function SessionOverlay({
   device,
   permissions,
+  remoteFrame,
+  onSendControl,
   onTogglePermission,
   onDisconnect,
 }: SessionOverlayProps) {
   const [showDrawer, setShowDrawer] = useState(false);
   const [showKeyMapper, setShowKeyMapper] = useState(device.platform === 'android');
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number; nx: number; ny: number } | null>(null);
+
+  const getNormalizedPoint = (clientX: number, clientY: number) => {
+    const el = imgRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const nx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const ny = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+    return { nx, ny };
+  };
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-obsidian">
@@ -39,7 +59,9 @@ export function SessionOverlay({
             {device.name}
           </span>
           <span className="h-3.5 w-px bg-white/15" />
-          <span className="font-mono text-cyanGlow">{device.fpsCap} FPS</span>
+          <span className="font-mono text-cyanGlow">
+            {remoteFrame ? `${remoteFrame.fps} FPS` : `${device.fpsCap} FPS`}
+          </span>
           <span className="font-mono text-emerald-400">{device.latencyMs} ms</span>
           <span className="hidden font-mono text-slate-300 sm:inline">24.6 Mbps</span>
           <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
@@ -97,6 +119,27 @@ export function SessionOverlay({
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </button>
           <button
+            onClick={() => onSendControl({ kind: 'action', action: 'BACK' })}
+            title="Android Back"
+            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={() => onSendControl({ kind: 'action', action: 'HOME' })}
+            title="Android Home"
+            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <Home className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={() => onSendControl({ kind: 'action', action: 'RECENTS' })}
+            title="Android Recents"
+            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <Layers className="h-3.5 w-3.5" />
+          </button>
+          <button
             onClick={onDisconnect}
             className="flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-1 font-medium text-rose-300 transition hover:bg-rose-500/35"
           >
@@ -105,26 +148,62 @@ export function SessionOverlay({
         </div>
       </div>
 
-      {/* Simulated Live Viewport */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-8 pt-20">
+      {/* Live Remote Viewport */}
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-6 pt-20">
         <div
-          className={`relative flex h-full w-full max-w-6xl items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-surface via-obsidian to-panel shadow-2xl ${
+          className={`relative flex h-full w-full max-w-6xl items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-surface via-obsidian to-panel shadow-2xl ${
             permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''
           }`}
         >
-          <div className="text-center">
-            <Monitor className="mx-auto mb-3 h-14 w-14 text-cyanGlow/70" />
-            <h3 className="text-xl font-semibold text-white">
-              Live Stream Viewport — {device.name}
-            </h3>
-            <p className="mt-1 text-sm text-slate-400">
-              {device.osVersion} · {device.resolution} · Unlimited session time
-            </p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-cyanGlow/25 bg-cyanGlow/10 px-4 py-1.5 text-xs text-cyanGlow">
-              <MousePointer2 className="h-3.5 w-3.5" />
-              UI Preview Mode — Native Rust WebGPU / MediaCodec decoder attaches here in Phase 2
-            </p>
-          </div>
+          {remoteFrame ? (
+            <img
+              ref={imgRef}
+              src={remoteFrame.dataUrl}
+              alt={`Live screen of ${device.name}`}
+              draggable={false}
+              onPointerDown={(e) => {
+                if (!permissions.controlInput) return;
+                const pt = getNormalizedPoint(e.clientX, e.clientY);
+                if (pt) {
+                  pointerStartRef.current = { x: e.clientX, y: e.clientY, nx: pt.nx, ny: pt.ny };
+                }
+              }}
+              onPointerUp={(e) => {
+                if (!permissions.controlInput || !pointerStartRef.current) return;
+                const start = pointerStartRef.current;
+                pointerStartRef.current = null;
+                const pt = getNormalizedPoint(e.clientX, e.clientY);
+                if (!pt) return;
+                const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+                if (dist < 12) {
+                  onSendControl({ kind: 'tap', nx: pt.nx, ny: pt.ny });
+                } else {
+                  onSendControl({
+                    kind: 'swipe',
+                    nx1: start.nx,
+                    ny1: start.ny,
+                    nx2: pt.nx,
+                    ny2: pt.ny,
+                  });
+                }
+              }}
+              className="max-h-full max-w-full cursor-crosshair select-none rounded-xl object-contain shadow-2xl"
+            />
+          ) : (
+            <div className="text-center">
+              <Monitor className="mx-auto mb-3 h-14 w-14 animate-pulse text-cyanGlow/70" />
+              <h3 className="text-xl font-semibold text-white">
+                Waiting for Live Stream — {device.name}
+              </h3>
+              <p className="mt-1 text-sm text-slate-400">
+                Tap <strong className="text-white">Start now</strong> on your phone to begin screen sharing
+              </p>
+              <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-cyanGlow/25 bg-cyanGlow/10 px-4 py-1.5 text-xs text-cyanGlow">
+                <MousePointer2 className="h-3.5 w-3.5" />
+                Click or drag on the phone screen once visible to control it
+              </p>
+            </div>
+          )}
 
           {/* QtScrcpy-style Key Mapping Overlay Hint */}
           {showKeyMapper && (

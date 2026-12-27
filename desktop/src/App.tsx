@@ -117,10 +117,12 @@ export default function App() {
     relayStatus,
     incomingRequest,
     outgoingState,
+    remoteFrame,
     updateRelayUrl,
     requestConnection,
     respondToIncoming,
     sendSessionEnd,
+    sendRelayControl,
     clearOutgoingState,
   } = useRelayClient(myDeviceId, myFingerprint, handleSessionAccepted, handleRemoteSessionEnd);
 
@@ -597,6 +599,8 @@ cargo run -p intekdesk-server --release`}
         <SessionOverlay
           device={activeDevice}
           permissions={permissions}
+          remoteFrame={remoteFrame}
+          onSendControl={(payload) => sendRelayControl(activeDevice.id, payload)}
           onTogglePermission={handleTogglePermission}
           onDisconnect={() => {
             sendSessionEnd(activeDevice.id);

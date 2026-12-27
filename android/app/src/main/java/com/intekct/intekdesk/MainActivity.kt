@@ -1,14 +1,19 @@
 package com.intekct.intekdesk
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -88,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.intekct.intekdesk.bridge.NativeCore
 import com.intekct.intekdesk.service.IntekDeskAccessibilityService
+import com.intekct.intekdesk.service.ScreenShareService
 import com.intekct.intekdesk.ui.RemoteSessionOverlay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -262,6 +268,53 @@ private fun IntekDeskApp() {
     var latestVersion by remember { mutableStateOf<String?>(null) }
     var latestUrl by remember { mutableStateOf("https://intekdesk.vercel.app/#downloads") }
     val context = LocalContext.current
+    val mediaProjectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            val svcIntent = Intent(context, ScreenShareService::class.java).apply {
+                action = ScreenShareService.ACTION_START
+                putExtra(ScreenShareService.EXTRA_RESULT_CODE, res.resultCode)
+                putExtra(ScreenShareService.EXTRA_DATA, res.data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svcIntent)
+            } else {
+                context.startService(svcIntent)
+            }
+        }
+    }
+
+    LaunchedEffect(activeSessionPeer, relayWriter, myDeviceId) {
+        val peer = activeSessionPeer
+        val writer = relayWriter
+        if (peer != null && writer != null) {
+            ScreenShareService.onFrameEncoded = { w, h, b64 ->
+                appScope.launch(Dispatchers.IO) {
+                    try {
+                        val frameJson = JSONObject()
+                            .put("kind", "frame")
+                            .put("w", w)
+                            .put("h", h)
+                            .put("jpeg", b64)
+                            .toString()
+                        val msg = JSONObject()
+                            .put("type", "RelayData")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .put("ciphertext_hex", frameJson)
+                            .toString()
+                        synchronized(writer) {
+                            writer.println(msg)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } else {
+            ScreenShareService.onFrameEncoded = null
+        }
+    }
     val installedVersion = remember {
         try {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -333,11 +386,45 @@ private fun IntekDeskApp() {
                                         }
                                     }
                                 }
+                                "RelayData" -> {
+                                    val payloadRaw = obj.optString("ciphertext_hex", "")
+                                    if (payloadRaw.startsWith("{")) {
+                                        try {
+                                            val p = JSONObject(payloadRaw)
+                                            val svc = IntekDeskAccessibilityService.instance
+                                            val sw = ScreenShareService.screenWidth.toFloat()
+                                            val sh = ScreenShareService.screenHeight.toFloat()
+                                            when (p.optString("kind")) {
+                                                "tap" -> {
+                                                    val nx = p.optDouble("nx", 0.5).toFloat().coerceIn(0f, 1f)
+                                                    val ny = p.optDouble("ny", 0.5).toFloat().coerceIn(0f, 1f)
+                                                    svc?.dispatchTap(nx * sw, ny * sh)
+                                                }
+                                                "swipe" -> {
+                                                    val x1 = p.optDouble("nx1", 0.5).toFloat().coerceIn(0f, 1f) * sw
+                                                    val y1 = p.optDouble("ny1", 0.5).toFloat().coerceIn(0f, 1f) * sh
+                                                    val x2 = p.optDouble("nx2", 0.5).toFloat().coerceIn(0f, 1f) * sw
+                                                    val y2 = p.optDouble("ny2", 0.5).toFloat().coerceIn(0f, 1f) * sh
+                                                    svc?.dispatchSwipe(x1, y1, x2, y2)
+                                                }
+                                                "action" -> {
+                                                    svc?.performSystemAction(p.optString("action", ""))
+                                                }
+                                            }
+                                        } catch (_: Exception) {
+                                        }
+                                    }
+                                }
                                 "SessionEnd" -> {
                                     val fromId = obj.optString("from_id")
                                     withContext(Dispatchers.Main) {
                                         if (activeSessionPeer?.replace("-", "") == fromId.replace("-", "")) {
                                             activeSessionPeer = null
+                                            context.startService(
+                                                Intent(context, ScreenShareService::class.java).apply {
+                                                    action = ScreenShareService.ACTION_STOP
+                                                }
+                                            )
                                             statusText = "Session ended by $fromId"
                                             statusColor = IntekSlate
                                         }
@@ -549,6 +636,8 @@ private fun IntekDeskApp() {
                                     .toString()
                             )
                         }
+                        val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                        mediaProjectionLauncher.launch(mgr.createScreenCaptureIntent())
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = IntekGreen)
                 ) {
@@ -587,6 +676,11 @@ private fun IntekDeskApp() {
             onClose = {
                 val writer = relayWriter
                 activeSessionPeer = null
+                context.startService(
+                    Intent(context, ScreenShareService::class.java).apply {
+                        action = ScreenShareService.ACTION_STOP
+                    }
+                )
                 appScope.launch(Dispatchers.IO) {
                     writer?.println(
                         JSONObject()
@@ -604,6 +698,53 @@ private fun IntekDeskApp() {
 @Composable
 private fun AppHeader(latestVersion: String?, latestUrl: String) {
     val context = LocalContext.current
+    val mediaProjectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            val svcIntent = Intent(context, ScreenShareService::class.java).apply {
+                action = ScreenShareService.ACTION_START
+                putExtra(ScreenShareService.EXTRA_RESULT_CODE, res.resultCode)
+                putExtra(ScreenShareService.EXTRA_DATA, res.data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svcIntent)
+            } else {
+                context.startService(svcIntent)
+            }
+        }
+    }
+
+    LaunchedEffect(activeSessionPeer, relayWriter, myDeviceId) {
+        val peer = activeSessionPeer
+        val writer = relayWriter
+        if (peer != null && writer != null) {
+            ScreenShareService.onFrameEncoded = { w, h, b64 ->
+                appScope.launch(Dispatchers.IO) {
+                    try {
+                        val frameJson = JSONObject()
+                            .put("kind", "frame")
+                            .put("w", w)
+                            .put("h", h)
+                            .put("jpeg", b64)
+                            .toString()
+                        val msg = JSONObject()
+                            .put("type", "RelayData")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .put("ciphertext_hex", frameJson)
+                            .toString()
+                        synchronized(writer) {
+                            writer.println(msg)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } else {
+            ScreenShareService.onFrameEncoded = null
+        }
+    }
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -740,6 +881,53 @@ private fun DevicesTab(
     onLaunchStream: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val mediaProjectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            val svcIntent = Intent(context, ScreenShareService::class.java).apply {
+                action = ScreenShareService.ACTION_START
+                putExtra(ScreenShareService.EXTRA_RESULT_CODE, res.resultCode)
+                putExtra(ScreenShareService.EXTRA_DATA, res.data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svcIntent)
+            } else {
+                context.startService(svcIntent)
+            }
+        }
+    }
+
+    LaunchedEffect(activeSessionPeer, relayWriter, myDeviceId) {
+        val peer = activeSessionPeer
+        val writer = relayWriter
+        if (peer != null && writer != null) {
+            ScreenShareService.onFrameEncoded = { w, h, b64 ->
+                appScope.launch(Dispatchers.IO) {
+                    try {
+                        val frameJson = JSONObject()
+                            .put("kind", "frame")
+                            .put("w", w)
+                            .put("h", h)
+                            .put("jpeg", b64)
+                            .toString()
+                        val msg = JSONObject()
+                            .put("type", "RelayData")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .put("ciphertext_hex", frameJson)
+                            .toString()
+                        synchronized(writer) {
+                            writer.println(msg)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } else {
+            ScreenShareService.onFrameEncoded = null
+        }
+    }
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
 
@@ -995,6 +1183,53 @@ private fun DevicesTab(
 @Composable
 private fun ControlTab() {
     val context = LocalContext.current
+    val mediaProjectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            val svcIntent = Intent(context, ScreenShareService::class.java).apply {
+                action = ScreenShareService.ACTION_START
+                putExtra(ScreenShareService.EXTRA_RESULT_CODE, res.resultCode)
+                putExtra(ScreenShareService.EXTRA_DATA, res.data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svcIntent)
+            } else {
+                context.startService(svcIntent)
+            }
+        }
+    }
+
+    LaunchedEffect(activeSessionPeer, relayWriter, myDeviceId) {
+        val peer = activeSessionPeer
+        val writer = relayWriter
+        if (peer != null && writer != null) {
+            ScreenShareService.onFrameEncoded = { w, h, b64 ->
+                appScope.launch(Dispatchers.IO) {
+                    try {
+                        val frameJson = JSONObject()
+                            .put("kind", "frame")
+                            .put("w", w)
+                            .put("h", h)
+                            .put("jpeg", b64)
+                            .toString()
+                        val msg = JSONObject()
+                            .put("type", "RelayData")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .put("ciphertext_hex", frameJson)
+                            .toString()
+                        synchronized(writer) {
+                            writer.println(msg)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } else {
+            ScreenShareService.onFrameEncoded = null
+        }
+    }
     val accessibilityEnabled = IntekDeskAccessibilityService.instance != null
     var allowInput by remember { mutableStateOf(true) }
     var allowAudio by remember { mutableStateOf(true) }
@@ -1099,6 +1334,53 @@ private fun SecurityTab(
     onCheckUpdate: suspend () -> String
 ) {
     val context = LocalContext.current
+    val mediaProjectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            val svcIntent = Intent(context, ScreenShareService::class.java).apply {
+                action = ScreenShareService.ACTION_START
+                putExtra(ScreenShareService.EXTRA_RESULT_CODE, res.resultCode)
+                putExtra(ScreenShareService.EXTRA_DATA, res.data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svcIntent)
+            } else {
+                context.startService(svcIntent)
+            }
+        }
+    }
+
+    LaunchedEffect(activeSessionPeer, relayWriter, myDeviceId) {
+        val peer = activeSessionPeer
+        val writer = relayWriter
+        if (peer != null && writer != null) {
+            ScreenShareService.onFrameEncoded = { w, h, b64 ->
+                appScope.launch(Dispatchers.IO) {
+                    try {
+                        val frameJson = JSONObject()
+                            .put("kind", "frame")
+                            .put("w", w)
+                            .put("h", h)
+                            .put("jpeg", b64)
+                            .toString()
+                        val msg = JSONObject()
+                            .put("type", "RelayData")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .put("ciphertext_hex", frameJson)
+                            .toString()
+                        synchronized(writer) {
+                            writer.println(msg)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        } else {
+            ScreenShareService.onFrameEncoded = null
+        }
+    }
     val scope = rememberCoroutineScope()
     var checkMsg by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }

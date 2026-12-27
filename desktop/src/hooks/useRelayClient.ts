@@ -14,6 +14,13 @@ export interface OutgoingConnectState {
   reason?: string;
 }
 
+export interface RemoteFrame {
+  dataUrl: string;
+  width: number;
+  height: number;
+  fps: number;
+}
+
 export const RELAY_WS_STORAGE_KEY = 'intekdesk_relay_ws';
 export const DEFAULT_RELAY_WS_URL = 'ws://127.0.0.1:21117';
 
@@ -29,6 +36,12 @@ export function useRelayClient(
   const [relayStatus, setRelayStatus] = useState<RelayStatus>('connecting');
   const [incomingRequest, setIncomingRequest] = useState<IncomingConnectRequest | null>(null);
   const [outgoingState, setOutgoingState] = useState<OutgoingConnectState | null>(null);
+  const [remoteFrame, setRemoteFrame] = useState<RemoteFrame | null>(null);
+  const frameStatsRef = useRef<{ lastTs: number; count: number; fps: number }>({
+    lastTs: Date.now(),
+    count: 0,
+    fps: 0,
+  });
 
   const wsRef = useRef<WebSocket | null>(null);
   const onAcceptedRef = useRef(onAccepted);
@@ -91,7 +104,33 @@ export function useRelayClient(
                   reason: String(msg.reason || 'Connection declined by remote device'),
                 });
               }
+            } else if (msg.type === 'RelayData') {
+              const raw = String(msg.ciphertext_hex || '');
+              if (raw.startsWith('{')) {
+                try {
+                  const p = JSON.parse(raw);
+                  if (p.kind === 'frame' && typeof p.jpeg === 'string') {
+                    const stats = frameStatsRef.current;
+                    stats.count += 1;
+                    const now = Date.now();
+                    if (now - stats.lastTs >= 1000) {
+                      stats.fps = Math.round((stats.count * 1000) / (now - stats.lastTs));
+                      stats.count = 0;
+                      stats.lastTs = now;
+                    }
+                    setRemoteFrame({
+                      dataUrl: `data:image/jpeg;base64,${p.jpeg}`,
+                      width: Number(p.w) || 540,
+                      height: Number(p.h) || 1200,
+                      fps: stats.fps || 10,
+                    });
+                  }
+                } catch {
+                  // Ignore non-JSON or encrypted relay payloads
+                }
+              }
             } else if (msg.type === 'SessionEnd') {
+              setRemoteFrame(null);
               onRemoteEndRef.current(String(msg.from_id || ''));
             }
           } catch {
@@ -183,10 +222,23 @@ export function useRelayClient(
 
   const sendSessionEnd = useCallback(
     (peerId: string) => {
+      setRemoteFrame(null);
       sendJson({
         type: 'SessionEnd',
         from_id: myDeviceId,
         to_id: peerId,
+      });
+    },
+    [myDeviceId, sendJson]
+  );
+
+  const sendRelayControl = useCallback(
+    (peerId: string, payload: Record<string, unknown>) => {
+      sendJson({
+        type: 'RelayData',
+        from_id: myDeviceId,
+        to_id: peerId,
+        ciphertext_hex: JSON.stringify(payload),
       });
     },
     [myDeviceId, sendJson]
@@ -201,10 +253,12 @@ export function useRelayClient(
     relayStatus,
     incomingRequest,
     outgoingState,
+    remoteFrame,
     updateRelayUrl,
     requestConnection,
     respondToIncoming,
     sendSessionEnd,
+    sendRelayControl,
     clearOutgoingState,
   };
 }
