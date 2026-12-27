@@ -253,9 +253,19 @@ private data class IncomingConnectRequest(
 
 @Composable
 private fun IntekDeskApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("intekdesk_prefs", Context.MODE_PRIVATE) }
     var selectedTab by remember { mutableIntStateOf(0) }
-    var myDeviceId by remember { mutableStateOf(generateLocalId()) }
-    var serverAddr by remember { mutableStateOf("127.0.0.1:21116") }
+    var myDeviceId by remember {
+        mutableStateOf(
+            prefs.getString("device_id", null) ?: generateLocalId().also {
+                prefs.edit().putString("device_id", it).apply()
+            }
+        )
+    }
+    var serverAddr by remember {
+        mutableStateOf(prefs.getString("server_addr", null) ?: "127.0.0.1:21116")
+    }
     var targetId by remember { mutableStateOf("") }
     var statusText by remember { mutableStateOf("Connecting to relay…") }
     var statusColor by remember { mutableStateOf(IntekSlate) }
@@ -267,7 +277,6 @@ private fun IntekDeskApp() {
 
     var latestVersion by remember { mutableStateOf<String?>(null) }
     var latestUrl by remember { mutableStateOf("https://intekdesk.vercel.app/#downloads") }
-    val context = LocalContext.current
     val mediaProjectionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { res ->
@@ -523,9 +532,16 @@ private fun IntekDeskApp() {
                     when (currentTab) {
                         0 -> DevicesTab(
                             myDeviceId = myDeviceId,
-                            onRotateId = { myDeviceId = generateLocalId() },
+                            onRotateId = {
+                                val next = generateLocalId()
+                                myDeviceId = next
+                                prefs.edit().putString("device_id", next).apply()
+                            },
                             serverAddr = serverAddr,
-                            onServerChange = { serverAddr = it },
+                            onServerChange = {
+                                serverAddr = it
+                                prefs.edit().putString("server_addr", it).apply()
+                            },
                             targetId = targetId,
                             onTargetChange = { targetId = it },
                             statusText = statusText,
