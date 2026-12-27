@@ -334,10 +334,13 @@ private fun IntekDeskApp() {
     }
 
     LaunchedEffect(Unit) {
-        val update = fetchLatestVersion()
-        if (update != null && isNewerVersion(update.first, installedVersion)) {
-            latestVersion = update.first
-            latestUrl = update.second
+        while (true) {
+            val update = fetchLatestVersion()
+            if (update != null && isNewerVersion(update.first, installedVersion)) {
+                latestVersion = update.first
+                latestUrl = update.second
+            }
+            delay(60_000L)
         }
     }
 
