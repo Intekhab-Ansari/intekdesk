@@ -187,7 +187,7 @@ export function SessionOverlay({
                   });
                 }
               }}
-              className="max-h-full max-w-full cursor-crosshair select-none rounded-xl object-contain shadow-2xl"
+              className="max-h-full max-w-full cursor-default select-none rounded-xl object-contain shadow-2xl"
             />
           ) : (
             <div className="text-center">
