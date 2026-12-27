@@ -1,16 +1,25 @@
-import { CheckCircle2, Lock, QrCode, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Lock, QrCode, ShieldCheck, X } from 'lucide-react';
+import { OutgoingConnectState } from '../hooks/useRelayClient';
 import { Device } from '../types';
 
 interface PairingModalProps {
   device: Device | null;
+  outgoingState: OutgoingConnectState | null;
   onClose: () => void;
-  onApprove: (device: Device) => void;
+  onApprove: (device: Device, sasCode: string) => void;
 }
 
-export function PairingModal({ device, onClose, onApprove }: PairingModalProps) {
+export function PairingModal({
+  device,
+  outgoingState,
+  onClose,
+  onApprove,
+}: PairingModalProps) {
   if (!device) return null;
 
   const sasCode = device.id.replace(/-/g, '').slice(0, 6);
+  const isWaiting = outgoingState?.status === 'waiting';
+  const isRejected = outgoingState?.status === 'rejected';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md">
@@ -48,13 +57,37 @@ export function PairingModal({ device, onClose, onApprove }: PairingModalProps) 
           </div>
         </div>
 
-        <div className="mb-6 flex items-center gap-3 rounded-xl border border-indigoGlow/25 bg-indigoGlow/10 p-3 text-xs text-slate-300">
-          <QrCode className="h-8 w-8 shrink-0 text-indigoGlow" />
-          <p>
-            Even if traffic traverses your self-hosted relay server, it remains
-            end-to-end encrypted. Zero-knowledge by design.
-          </p>
-        </div>
+        {isWaiting && (
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#0A7AFF]/35 bg-[#0A7AFF]/10 p-3.5 text-xs text-slate-200">
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#0A7AFF]" />
+            <div>
+              <p className="font-semibold text-white">Waiting for receiver to accept…</p>
+              <p className="mt-0.5 text-slate-400">
+                An alert has been sent to {device.id}. Connection will start once they accept.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {isRejected && (
+          <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3.5 text-xs text-rose-200">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+            <div>
+              <p className="font-semibold text-rose-300">Connection not accepted</p>
+              <p className="mt-0.5 text-rose-200/80">{outgoingState?.reason}</p>
+            </div>
+          </div>
+        )}
+
+        {!isWaiting && !isRejected && (
+          <div className="mb-6 flex items-center gap-3 rounded-xl border border-indigoGlow/25 bg-indigoGlow/10 p-3 text-xs text-slate-300">
+            <QrCode className="h-8 w-8 shrink-0 text-indigoGlow" />
+            <p>
+              Even if traffic traverses your self-hosted relay server, it remains
+              end-to-end encrypted. Zero-knowledge by design.
+            </p>
+          </div>
+        )}
 
         <div className="flex gap-3">
           <button
@@ -64,11 +97,21 @@ export function PairingModal({ device, onClose, onApprove }: PairingModalProps) 
             Cancel
           </button>
           <button
-            onClick={() => onApprove(device)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyanGlow to-indigoGlow px-4 py-2.5 text-sm font-semibold text-obsidian transition hover:brightness-110"
+            onClick={() => onApprove(device, sasCode)}
+            disabled={isWaiting}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyanGlow to-indigoGlow px-4 py-2.5 text-sm font-semibold text-obsidian transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <CheckCircle2 className="h-4 w-4" />
-            Verify & Connect
+            {isWaiting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Waiting…
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-4 w-4" />
+                {isRejected ? 'Retry Connect' : 'Verify & Connect'}
+              </>
+            )}
           </button>
         </div>
       </div>

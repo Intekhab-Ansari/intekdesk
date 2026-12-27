@@ -8,10 +8,24 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let bind_addr = std::env::var("INTEKDESK_BIND").unwrap_or_else(|_| "0.0.0.0:21116".to_string());
-    let listener = TcpListener::bind(&bind_addr).await?;
+    let ws_bind_addr =
+        std::env::var("INTEKDESK_WS_BIND").unwrap_or_else(|_| "0.0.0.0:21117".to_string());
 
-    info!("IntekDesk Signaling & Blind Relay server listening on {bind_addr}");
+    let tcp_listener = TcpListener::bind(&bind_addr).await?;
+    let ws_listener = TcpListener::bind(&ws_bind_addr).await?;
+    let registry = intekdesk_server::new_registry();
+
+    info!("IntekDesk Signaling & Blind Relay (TCP) listening on {bind_addr}");
+    info!("IntekDesk WebSocket Bridge (WS) listening on {ws_bind_addr}");
     info!("Zero session time limits enabled | End-to-end encrypted relay mode");
 
-    intekdesk_server::serve(listener).await
+    let tcp_reg = registry.clone();
+    let ws_reg = registry.clone();
+
+    tokio::try_join!(
+        intekdesk_server::serve_with_registry(tcp_listener, tcp_reg),
+        intekdesk_server::ws::serve_ws(ws_listener, ws_reg),
+    )?;
+
+    Ok(())
 }

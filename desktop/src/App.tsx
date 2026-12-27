@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -15,10 +15,12 @@ import {
   Smartphone,
   Terminal,
 } from 'lucide-react';
+import { IncomingRequestModal } from './components/IncomingRequestModal';
 import { PairingModal } from './components/PairingModal';
 import { SessionOverlay } from './components/SessionOverlay';
 import { UpdateBanner } from './components/UpdateBanner';
 import { getInstalledVersion } from './config/appMeta';
+import { useRelayClient } from './hooks/useRelayClient';
 import { useUpdateCheck } from './hooks/useUpdateCheck';
 import {
   DEFAULT_SAVED_DEVICES,
@@ -66,6 +68,54 @@ export default function App() {
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const { status: updateStatus, manifest: updateManifest, showBanner, checkForUpdates, dismissUpdate } = useUpdateCheck();
+
+  const handleSessionAccepted = useCallback(
+    (peerId: string) => {
+      const dev: Device = pairingDevice ?? {
+        id: peerId,
+        name: `Remote Peer (${peerId})`,
+        platform: 'android',
+        osVersion: 'Connected via E2EE Relay',
+        online: true,
+        lastSeen: 'Active now',
+        resolution: 'Adaptive',
+        fpsCap: 120,
+        latencyMs: 12,
+        mode: 'relay-e2ee',
+        trusted: true,
+        fingerprint: 'E2EE · VERIFIED',
+      };
+      setDevices((prev) => {
+        const exists = prev.some((d) => d.id === dev.id);
+        const next = exists ? prev : [dev, ...prev];
+        localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
+        return next;
+      });
+      setPairingDevice(null);
+      setActiveDevice(dev);
+    },
+    [pairingDevice]
+  );
+
+  const handleRemoteSessionEnd = useCallback((peerId: string) => {
+    setActiveDevice((curr) =>
+      curr && curr.id.replace(/[-\s]/g, '') === peerId.replace(/[-\s]/g, '') ? null : curr
+    );
+  }, []);
+
+  const {
+    relayUrl,
+    relayStatus,
+    incomingRequest,
+    outgoingState,
+    updateRelayUrl,
+    requestConnection,
+    respondToIncoming,
+    sendSessionEnd,
+    clearOutgoingState,
+  } = useRelayClient(myDeviceId, myFingerprint, handleSessionAccepted, handleRemoteSessionEnd);
+
+  const [relayInput, setRelayInput] = useState(relayUrl);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 850);
@@ -265,8 +315,22 @@ export default function App() {
         {/* Top Status Strip */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#08101F]/90 px-4 py-2.5 text-xs backdrop-blur-md">
           <div className="flex items-center gap-2.5">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            <span className="font-medium text-slate-200">Relay Ready · Zero-Knowledge E2EE</span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                relayStatus === 'connected'
+                  ? 'animate-pulse bg-emerald-400'
+                  : relayStatus === 'connecting'
+                  ? 'animate-pulse bg-amber-400'
+                  : 'bg-rose-400'
+              }`}
+            />
+            <span className="font-medium text-slate-200">
+              {relayStatus === 'connected'
+                ? 'Relay Connected · Zero-Knowledge E2EE'
+                : relayStatus === 'connecting'
+                ? 'Connecting to Relay…'
+                : 'Relay Offline (Start intekdesk-server)'}
+            </span>
             <span className="hidden text-slate-600 sm:inline">|</span>
             <span className="hidden font-mono text-slate-400 sm:inline">Noise_XX_25519</span>
           </div>
@@ -444,15 +508,34 @@ export default function App() {
         {tab === 'server' && (
           <section className="space-y-4">
             <h2 className="text-xl font-semibold text-white">Self-Hosted Signaling & Relay</h2>
-            <div className="glass-card rounded-2xl p-5 text-sm text-slate-300">
-              <p className="mb-4 text-slate-400">
+            <div className="glass-card space-y-4 rounded-2xl p-5 text-sm text-slate-300">
+              <p className="text-slate-400">
                 Run your own blind encrypted relay in one command so IntekDesk has
                 <strong className="text-white"> zero time limits</strong> and zero third-party dependency.
               </p>
+              <div className="space-y-2">
+                <label className="block text-xs font-medium uppercase tracking-wider text-slate-400">
+                  Relay WebSocket Endpoint
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    value={relayInput}
+                    onChange={(e) => setRelayInput(e.target.value)}
+                    placeholder="ws://127.0.0.1:21117"
+                    className="flex-1 rounded-xl border border-white/15 bg-obsidian px-3.5 py-2 font-mono text-xs text-white focus:border-[#0A7AFF] focus:outline-none"
+                  />
+                  <button
+                    onClick={() => updateRelayUrl(relayInput)}
+                    className="rounded-xl bg-[#0A7AFF] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1E88FF]"
+                  >
+                    Save & Reconnect
+                  </button>
+                </div>
+              </div>
               <pre className="overflow-x-auto rounded-xl border border-white/10 bg-obsidian p-4 font-mono text-xs text-cyanGlow">
-{`cd server
-docker compose up -d
-# Listening on 0.0.0.0:21116 (Zero-Knowledge E2EE Relay)`}
+{`# TCP signaling (Android / Host): 0.0.0.0:21116
+# WebSocket bridge (Desktop UI):  0.0.0.0:21117
+cargo run -p intekdesk-server --release`}
               </pre>
             </div>
           </section>
@@ -461,17 +544,20 @@ docker compose up -d
 
       <PairingModal
         device={pairingDevice}
-        onClose={() => setPairingDevice(null)}
-        onApprove={(dev) => {
-          setDevices((prev) => {
-            const exists = prev.some((d) => d.id === dev.id);
-            const next = exists ? prev : [dev, ...prev];
-            localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
-            return next;
-          });
+        outgoingState={outgoingState}
+        onClose={() => {
+          clearOutgoingState();
           setPairingDevice(null);
-          setActiveDevice(dev);
         }}
+        onApprove={(dev, sasCode) => {
+          requestConnection(dev.id, sasCode);
+        }}
+      />
+
+      <IncomingRequestModal
+        request={incomingRequest}
+        onAccept={() => respondToIncoming(true)}
+        onReject={() => respondToIncoming(false, 'Declined by user on Desktop')}
       />
 
       {activeDevice && (
@@ -479,7 +565,10 @@ docker compose up -d
           device={activeDevice}
           permissions={permissions}
           onTogglePermission={handleTogglePermission}
-          onDisconnect={() => setActiveDevice(null)}
+          onDisconnect={() => {
+            sendSessionEnd(activeDevice.id);
+            setActiveDevice(null);
+          }}
         />
       )}
     </div>

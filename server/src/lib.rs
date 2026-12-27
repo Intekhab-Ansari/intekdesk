@@ -7,10 +7,12 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, RwLock};
 use tracing::{info, warn};
 
+pub mod ws;
+
 /// Lightweight self-hostable IntekDesk Signaling + Blind Relay message envelope.
 ///
 /// The server never holds session keys: `RelayData` carries end-to-end encrypted
-/// hex payloads that only the two Noise-authenticated peers can decrypt.
+/// or base64/hex payloads that only the two peers interpret.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum SignalMessage {
@@ -20,6 +22,25 @@ pub enum SignalMessage {
     },
     Lookup {
         target_id: String,
+    },
+    ConnectRequest {
+        from_id: String,
+        to_id: String,
+        #[serde(default)]
+        from_name: String,
+        #[serde(default)]
+        sas_code: String,
+    },
+    ConnectResponse {
+        from_id: String,
+        to_id: String,
+        accepted: bool,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    SessionEnd {
+        from_id: String,
+        to_id: String,
     },
     Offer {
         from_id: String,
@@ -46,17 +67,32 @@ pub enum SignalMessage {
     },
 }
 
-struct PeerEntry {
-    addr: SocketAddr,
-    tx: mpsc::UnboundedSender<String>,
+pub struct PeerEntry {
+    pub addr: SocketAddr,
+    pub tx: mpsc::UnboundedSender<String>,
 }
 
-type Registry = Arc<RwLock<HashMap<String, PeerEntry>>>;
+pub type Registry = Arc<RwLock<HashMap<String, PeerEntry>>>;
+
+/// Normalize a device ID by stripping hyphens and whitespace so `482-917-034`
+/// and `482917034` always resolve to the same peer entry.
+pub fn normalize_id(id: &str) -> String {
+    id.chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .collect()
+}
+
+pub fn new_registry() -> Registry {
+    Arc::new(RwLock::new(HashMap::new()))
+}
 
 /// Run the IntekDesk signaling and zero-knowledge blind relay loop on `listener`.
 pub async fn serve(listener: TcpListener) -> anyhow::Result<()> {
-    let registry: Registry = Arc::new(RwLock::new(HashMap::new()));
+    serve_with_registry(listener, new_registry()).await
+}
 
+/// Run the TCP signaling loop using a shared `Registry` (e.g. shared with WebSocket).
+pub async fn serve_with_registry(listener: TcpListener, registry: Registry) -> anyhow::Result<()> {
     loop {
         let (stream, addr) = listener.accept().await?;
         let reg = Arc::clone(&registry);
@@ -66,6 +102,89 @@ pub async fn serve(listener: TcpListener) -> anyhow::Result<()> {
             }
         });
     }
+}
+
+pub async fn handle_signal_line(
+    line: &str,
+    addr: SocketAddr,
+    registry: &Registry,
+    tx: &mpsc::UnboundedSender<String>,
+    registered_id: &mut Option<String>,
+) -> anyhow::Result<()> {
+    let msg: SignalMessage = match serde_json::from_str(line) {
+        Ok(m) => m,
+        Err(e) => {
+            let err = serde_json::to_string(&SignalMessage::Error {
+                message: format!("invalid JSON: {e}"),
+            })?;
+            let _ = tx.send(err);
+            return Ok(());
+        }
+    };
+
+    match msg {
+        SignalMessage::Register { ref device_id, .. } => {
+            let key = normalize_id(device_id);
+            info!("Registered peer {device_id} (key={key}) from {addr}");
+            *registered_id = Some(key.clone());
+            registry.write().await.insert(
+                key,
+                PeerEntry {
+                    addr,
+                    tx: tx.clone(),
+                },
+            );
+        }
+        SignalMessage::Lookup { ref target_id } => {
+            let key = normalize_id(target_id);
+            let peers = registry.read().await;
+            let resp = match peers.get(&key) {
+                Some(peer) => SignalMessage::PeerInfo {
+                    device_id: target_id.clone(),
+                    online: true,
+                    endpoint: Some(peer.addr.to_string()),
+                },
+                None => SignalMessage::PeerInfo {
+                    device_id: target_id.clone(),
+                    online: false,
+                    endpoint: None,
+                },
+            };
+            let _ = tx.send(serde_json::to_string(&resp)?);
+        }
+        SignalMessage::ConnectRequest {
+            ref from_id,
+            ref to_id,
+            ..
+        } => {
+            let key = normalize_id(to_id);
+            let target_tx = registry.read().await.get(&key).map(|p| p.tx.clone());
+            if let Some(peer_tx) = target_tx {
+                let _ = peer_tx.send(line.to_string());
+            } else {
+                let resp = SignalMessage::ConnectResponse {
+                    from_id: to_id.clone(),
+                    to_id: from_id.clone(),
+                    accepted: false,
+                    reason: Some("Target device is offline or not registered on relay".to_string()),
+                };
+                let _ = tx.send(serde_json::to_string(&resp)?);
+            }
+        }
+        SignalMessage::ConnectResponse { ref to_id, .. }
+        | SignalMessage::SessionEnd { ref to_id, .. }
+        | SignalMessage::Offer { ref to_id, .. }
+        | SignalMessage::Answer { ref to_id, .. }
+        | SignalMessage::RelayData { ref to_id, .. } => {
+            let key = normalize_id(to_id);
+            if let Some(peer) = registry.read().await.get(&key) {
+                let _ = peer.tx.send(line.to_string());
+            }
+        }
+        _ => {}
+    }
+
+    Ok(())
 }
 
 async fn handle_client(stream: TcpStream, addr: SocketAddr, registry: Registry) -> anyhow::Result<()> {
@@ -87,60 +206,63 @@ async fn handle_client(stream: TcpStream, addr: SocketAddr, registry: Registry) 
     let mut registered_id: Option<String> = None;
 
     while let Some(line) = lines.next_line().await? {
-        let msg: SignalMessage = match serde_json::from_str(&line) {
-            Ok(m) => m,
-            Err(e) => {
-                let err = serde_json::to_string(&SignalMessage::Error {
-                    message: format!("invalid JSON: {e}"),
-                })?;
-                let _ = tx.send(err);
-                continue;
-            }
-        };
-
-        match msg {
-            SignalMessage::Register { device_id, .. } => {
-                info!("Registered peer {device_id} from {addr}");
-                registered_id = Some(device_id.clone());
-                registry.write().await.insert(
-                    device_id,
-                    PeerEntry {
-                        addr,
-                        tx: tx.clone(),
-                    },
-                );
-            }
-            SignalMessage::Lookup { target_id } => {
-                let peers = registry.read().await;
-                let resp = match peers.get(&target_id) {
-                    Some(peer) => SignalMessage::PeerInfo {
-                        device_id: target_id,
-                        online: true,
-                        endpoint: Some(peer.addr.to_string()),
-                    },
-                    None => SignalMessage::PeerInfo {
-                        device_id: target_id,
-                        online: false,
-                        endpoint: None,
-                    },
-                };
-                let _ = tx.send(serde_json::to_string(&resp)?);
-            }
-            SignalMessage::Offer { ref to_id, .. }
-            | SignalMessage::Answer { ref to_id, .. }
-            | SignalMessage::RelayData { ref to_id, .. } => {
-                if let Some(peer) = registry.read().await.get(to_id) {
-                    let _ = peer.tx.send(line);
-                }
-            }
-            _ => {}
-        }
+        handle_signal_line(&line, addr, &registry, &tx, &mut registered_id).await?;
     }
 
     if let Some(id) = registered_id {
-        registry.write().await.remove(&id);
+        registry.write().await.remove(&normalize_id(&id));
         info!("Peer {id} offline");
     }
     writer_task.abort();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_normalize_id_strips_hyphens_and_spaces() {
+        assert_eq!(normalize_id("482-917-034"), "482917034");
+        assert_eq!(normalize_id(" 130 691-393 "), "130691393");
+    }
+
+    #[test]
+    fn test_ws_accept_key_rfc6455_vector() {
+        // RFC 6455 Section 1.3 test vector
+        assert_eq!(
+            ws::compute_accept_key("dGhlIHNhbXBsZSBub25jZQ=="),
+            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+        );
+    }
+
+    #[tokio::test]
+    async fn test_connect_request_offline_returns_rejected_response() {
+        let reg = new_registry();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut reg_id = None;
+        let addr: SocketAddr = "127.0.0.1:50000".parse().unwrap();
+
+        let req = serde_json::to_string(&SignalMessage::ConnectRequest {
+            from_id: "482-917-034".into(),
+            to_id: "130-691-393".into(),
+            from_name: "Laptop".into(),
+            sas_code: "130691".into(),
+        })
+        .unwrap();
+
+        handle_signal_line(&req, addr, &reg, &tx, &mut reg_id)
+            .await
+            .unwrap();
+
+        let reply = rx.recv().await.unwrap();
+        let parsed: SignalMessage = serde_json::from_str(&reply).unwrap();
+        match parsed {
+            SignalMessage::ConnectResponse { accepted, reason, .. } => {
+                assert!(!accepted);
+                assert!(reason.unwrap().contains("offline"));
+            }
+            other => panic!("unexpected reply: {other:?}"),
+        }
+    }
 }

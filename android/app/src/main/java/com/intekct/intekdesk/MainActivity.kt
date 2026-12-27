@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -237,16 +239,25 @@ private fun IntekSplashOverlay() {
     }
 }
 
+private data class IncomingConnectRequest(
+    val fromId: String,
+    val fromName: String,
+    val sasCode: String
+)
+
 @Composable
 private fun IntekDeskApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var myDeviceId by remember { mutableStateOf(generateLocalId()) }
     var serverAddr by remember { mutableStateOf("127.0.0.1:21116") }
     var targetId by remember { mutableStateOf("") }
-    var statusText by remember { mutableStateOf("Ready to connect") }
+    var statusText by remember { mutableStateOf("Connecting to relay…") }
     var statusColor by remember { mutableStateOf(IntekSlate) }
     var isBusy by remember { mutableStateOf(false) }
     var activeSessionPeer by remember { mutableStateOf<String?>(null) }
+    var relayWriter by remember { mutableStateOf<PrintWriter?>(null) }
+    var incomingRequest by remember { mutableStateOf<IncomingConnectRequest?>(null) }
+    val appScope = rememberCoroutineScope()
 
     var latestVersion by remember { mutableStateOf<String?>(null) }
     var latestUrl by remember { mutableStateOf("https://intekdesk.vercel.app/#downloads") }
@@ -265,6 +276,87 @@ private fun IntekDeskApp() {
         if (update != null && isNewerVersion(update.first, installedVersion)) {
             latestVersion = update.first
             latestUrl = update.second
+        }
+    }
+
+    LaunchedEffect(serverAddr, myDeviceId) {
+        withContext(Dispatchers.IO) {
+            while (true) {
+                try {
+                    val parts = serverAddr.trim().split(":")
+                    val host = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+                    val port = parts.getOrNull(1)?.toIntOrNull() ?: 21116
+                    Socket().use { socket ->
+                        socket.connect(InetSocketAddress(host, port), 3500)
+                        val writer = PrintWriter(socket.getOutputStream(), true)
+                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                        relayWriter = writer
+
+                        val reg = JSONObject()
+                            .put("type", "Register")
+                            .put("device_id", myDeviceId)
+                            .put("pubkey_hex", "android_client")
+                        writer.println(reg.toString())
+
+                        withContext(Dispatchers.Main) {
+                            if (!isBusy) {
+                                statusText = "Relay Connected ($host:$port)"
+                                statusColor = IntekGreen
+                            }
+                        }
+
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            val obj = JSONObject(line)
+                            when (obj.optString("type")) {
+                                "ConnectRequest" -> {
+                                    val fromId = obj.optString("from_id")
+                                    val fromName = obj.optString("from_name", "Remote Peer ($fromId)")
+                                    val sasCode = obj.optString("sas_code", "")
+                                    withContext(Dispatchers.Main) {
+                                        incomingRequest = IncomingConnectRequest(fromId, fromName, sasCode)
+                                    }
+                                }
+                                "ConnectResponse" -> {
+                                    val fromId = obj.optString("from_id")
+                                    val accepted = obj.optBoolean("accepted", false)
+                                    val reason = obj.optString("reason", "Connection declined")
+                                    withContext(Dispatchers.Main) {
+                                        isBusy = false
+                                        if (accepted) {
+                                            statusText = "Connected to $fromId"
+                                            statusColor = IntekGreen
+                                            activeSessionPeer = fromId
+                                        } else {
+                                            statusText = reason
+                                            statusColor = IntekRed
+                                        }
+                                    }
+                                }
+                                "SessionEnd" -> {
+                                    val fromId = obj.optString("from_id")
+                                    withContext(Dispatchers.Main) {
+                                        if (activeSessionPeer?.replace("-", "") == fromId.replace("-", "")) {
+                                            activeSessionPeer = null
+                                            statusText = "Session ended by $fromId"
+                                            statusColor = IntekSlate
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    relayWriter = null
+                    withContext(Dispatchers.Main) {
+                        if (!isBusy) {
+                            statusText = "Relay offline ($serverAddr)"
+                            statusColor = IntekRed
+                        }
+                    }
+                }
+                delay(3000)
+            }
         }
     }
 
@@ -358,7 +450,28 @@ private fun IntekDeskApp() {
                                 isBusy = busy
                             },
                             onLaunchStream = { peerId ->
-                                if (peerId.isNotBlank()) activeSessionPeer = peerId.trim()
+                                val clean = peerId.trim()
+                                if (clean.isNotEmpty()) {
+                                    val writer = relayWriter
+                                    if (writer == null) {
+                                        statusText = "Relay offline ($serverAddr)"
+                                        statusColor = IntekRed
+                                    } else {
+                                        val sas = clean.replace("-", "").take(6)
+                                        isBusy = true
+                                        statusText = "Waiting for $clean to accept…"
+                                        statusColor = IntekRoyalBlue
+                                        appScope.launch(Dispatchers.IO) {
+                                            val req = JSONObject()
+                                                .put("type", "ConnectRequest")
+                                                .put("from_id", myDeviceId)
+                                                .put("to_id", clean)
+                                                .put("from_name", "Android ($myDeviceId)")
+                                                .put("sas_code", sas)
+                                            writer.println(req.toString())
+                                        }
+                                    }
+                                }
                             }
                         )
                         1 -> ControlTab()
@@ -373,12 +486,107 @@ private fun IntekDeskApp() {
         }
     }
 
+    incomingRequest?.let { req ->
+        val formattedSas = if (req.sasCode.length == 6) {
+            "${req.sasCode.substring(0, 3)} ${req.sasCode.substring(3, 6)}"
+        } else {
+            req.sasCode
+        }
+        AlertDialog(
+            onDismissRequest = {
+                val writer = relayWriter
+                incomingRequest = null
+                appScope.launch(Dispatchers.IO) {
+                    writer?.println(
+                        JSONObject()
+                            .put("type", "ConnectResponse")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", req.fromId)
+                            .put("accepted", false)
+                            .put("reason", "Declined on Android")
+                            .toString()
+                    )
+                }
+            },
+            containerColor = IntekSurface,
+            titleContentColor = Color.White,
+            textContentColor = IntekSlate,
+            title = { Text("Incoming Connection Request", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("${req.fromName} wants to connect to this device.", color = Color.White)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Caller ID: ${req.fromId}", fontFamily = FontFamily.Monospace, color = IntekRoyalBlue)
+                    if (formattedSas.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Verification Code: $formattedSas", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = IntekGreen)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val writer = relayWriter
+                        incomingRequest = null
+                        activeSessionPeer = req.fromId
+                        appScope.launch(Dispatchers.IO) {
+                            writer?.println(
+                                JSONObject()
+                                    .put("type", "ConnectResponse")
+                                    .put("from_id", myDeviceId)
+                                    .put("to_id", req.fromId)
+                                    .put("accepted", true)
+                                    .toString()
+                            )
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = IntekGreen)
+                ) {
+                    Text("Accept", color = IntekNavy, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        val writer = relayWriter
+                        incomingRequest = null
+                        appScope.launch(Dispatchers.IO) {
+                            writer?.println(
+                                JSONObject()
+                                    .put("type", "ConnectResponse")
+                                    .put("from_id", myDeviceId)
+                                    .put("to_id", req.fromId)
+                                    .put("accepted", false)
+                                    .put("reason", "Declined on Android")
+                                    .toString()
+                            )
+                        }
+                    }
+                ) {
+                    Text("Reject", color = IntekRed, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
+
     activeSessionPeer?.let { peer ->
         RemoteSessionOverlay(
             myDeviceId = myDeviceId,
             serverAddr = serverAddr.trim(),
             targetId = peer,
-            onClose = { activeSessionPeer = null }
+            onClose = {
+                val writer = relayWriter
+                activeSessionPeer = null
+                appScope.launch(Dispatchers.IO) {
+                    writer?.println(
+                        JSONObject()
+                            .put("type", "SessionEnd")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .toString()
+                    )
+                }
+            }
         )
     }
 }
@@ -672,7 +880,7 @@ private fun DevicesTab(
             Button(
                 enabled = !isBusy,
                 onClick = {
-                    if (targetId.isNotBlank() && NativeCore.isLoaded) {
+                    if (targetId.isNotBlank()) {
                         onLaunchStream(targetId)
                     } else {
                         onStatusUpdate("Connecting to $serverAddr...", IntekRoyalBlue, true)
@@ -690,8 +898,8 @@ private fun DevicesTab(
             ) {
                 Text(
                     text = when {
-                        isBusy -> "Connecting..."
-                        targetId.isNotBlank() && NativeCore.isLoaded -> "Start Live E2EE Stream"
+                        isBusy -> "Waiting for Accept…"
+                        targetId.isNotBlank() -> "Request Connection"
                         else -> "Connect to Relay"
                     },
                     color = Color.White,
