@@ -1,18 +1,18 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.3",
   "releaseDate": "2026-12-27",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.2",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.3",
   "notes": [
-    "IntekDesk v0.2.2 — Native Windows Tauri Desktop App (.exe / .msi) + universal Android 8.0+ APK.",
-    "In-app progress bar updaters on both Desktop and Android (no GitHub redirect).",
-    "Changeable cryptographic Device IDs, Wi-Fi 0.0.0.0 relay binding, and real saved devices list."
+    "IntekDesk v0.2.3 — Live Connection Request with receiver Accept/Reject alert on Desktop & Android.",
+    "Labeled Change ID button and in-app Check Updates / Update Now button on Android.",
+    "Built-in WebSocket relay bridge (ws://:21117) alongside TCP signaling (:21116) with ID normalization."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-windows-x64.zip",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.2",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.2"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.3/intekdesk-windows-x64.zip",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.3",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.3/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.3/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.3"
   }
 }

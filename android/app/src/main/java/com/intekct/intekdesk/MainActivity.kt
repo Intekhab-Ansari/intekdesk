@@ -478,7 +478,17 @@ private fun IntekDeskApp() {
                         2 -> SecurityTab(
                             installedVersion = installedVersion,
                             latestVersion = latestVersion,
-                            latestUrl = latestUrl
+                            latestUrl = latestUrl,
+                            onCheckUpdate = {
+                                val update = fetchLatestVersion()
+                                if (update != null && isNewerVersion(update.first, installedVersion)) {
+                                    latestVersion = update.first
+                                    latestUrl = update.second
+                                    "Update available: v${update.first}"
+                                } else {
+                                    "You are on the latest version (v$installedVersion)"
+                                }
+                            }
                         )
                     }
                 }
@@ -763,17 +773,28 @@ private fun DevicesTab(
                     fontWeight = FontWeight.Bold
                 )
             }
-            Row {
-                IconButton(
-                    onClick = onRotateId,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(IntekSurfaceAlt)
+                        .border(1.dp, IntekBorder, RoundedCornerShape(10.dp))
+                        .clickable { onRotateId() }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Change Device ID",
-                        tint = IntekSlate
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "Change ID",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1064,8 +1085,19 @@ private fun PermissionToggleRow(label: String, checked: Boolean, onChange: (Bool
 }
 
 @Composable
-private fun SecurityTab(installedVersion: String, latestVersion: String?, latestUrl: String) {
+private fun SecurityTab(
+    installedVersion: String,
+    latestVersion: String?,
+    latestUrl: String,
+    onCheckUpdate: suspend () -> String
+) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checkMsg by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var dlProgress by remember { mutableFloatStateOf(0f) }
+    var dlLabel by remember { mutableStateOf("") }
     val items = listOf(
         "Session Encryption" to "Noise_XX_25519_ChaChaPoly_BLAKE2s",
         "Device Identity" to "Ed25519 Key Pinning + 6-Digit SAS",
@@ -1098,25 +1130,85 @@ private fun SecurityTab(installedVersion: String, latestVersion: String?, latest
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp))
-            .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestUrl))) },
+            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         color = IntekSurface
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text("App Version", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(
-                    text = if (latestVersion != null) "v$installedVersion installed · v$latestVersion available" else "v$installedVersion · Up to date",
-                    color = IntekSlate,
-                    fontSize = 12.sp
-                )
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("App Version", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(
+                        text = checkMsg
+                            ?: if (latestVersion != null) "v$installedVersion installed · v$latestVersion available"
+                            else "v$installedVersion · Tap Check Updates",
+                        color = if (latestVersion != null) IntekRoyalBlue else IntekSlate,
+                        fontSize = 12.sp
+                    )
+                }
+                Button(
+                    enabled = !checking && !downloading,
+                    onClick = {
+                        if (latestVersion != null) {
+                            downloading = true
+                            dlProgress = 0f
+                            dlLabel = "Starting download..."
+                            scope.launch {
+                                downloadAndInstallApk(
+                                    context = context,
+                                    apkUrl = latestUrl,
+                                    onProgress = { p, msg ->
+                                        dlProgress = p
+                                        dlLabel = msg
+                                    },
+                                    onError = { err ->
+                                        downloading = false
+                                        checkMsg = err
+                                    }
+                                )
+                            }
+                        } else {
+                            checking = true
+                            scope.launch {
+                                checkMsg = onCheckUpdate()
+                                checking = false
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
+                ) {
+                    Text(
+                        text = when {
+                            downloading -> "Updating…"
+                            checking -> "Checking…"
+                            latestVersion != null -> "Update Now"
+                            else -> "Check Updates"
+                        },
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
-            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = IntekRoyalBlue)
+            if (downloading) {
+                Spacer(modifier = Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { dlProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = IntekRoyalBlue,
+                    trackColor = IntekBorder
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(dlLabel, color = IntekSlate, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            }
         }
     }
 }
