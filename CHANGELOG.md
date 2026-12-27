@@ -2,6 +2,14 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.1] - 2026-12-27
+
+### Added
+- Live E2EE PC screen streaming & touch-to-mouse control in Android (`RemoteSessionOverlay`, `NativeCore` JNI Noise_XX session + RLE video decoding).
+- Native `libintekdesk_core.so` (`arm64-v8a` + `armeabi-v7a`) compiled directly into `intekdesk-android.apk`.
+- Windows Desktop launcher (`scripts/launch-intekdesk.ps1`) + App-Mode shortcut.
+- Open-source `LICENSE` (MIT), `SECURITY.md`, `CONTRIBUTING.md`, HSTS headers, and `security.txt`.
+
 ## [v0.1.0] - 2026-12-13
 
 ### Added

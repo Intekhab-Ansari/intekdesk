@@ -18,7 +18,7 @@ export interface PlatformDownload {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.1.0-alpha';
+export const APP_VERSION = 'v0.2.1';
 export const GITHUB_RELEASES_URL = 'https://github.com/Intekhab-Ansari/intekdesk/releases';
 
 /**
@@ -33,9 +33,9 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
     primary: {
       label: 'Download for Windows',
       arch: 'x64',
-      format: '.exe Installer',
-      size: '~14 MB',
-      href: '#download-windows-exe',
+      format: '.zip (Host + Server)',
+      size: '~3 MB',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-windows-x64.zip',
     },
     secondary: {
       label: 'MSI Enterprise',
@@ -73,11 +73,11 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
     tagline: 'First-class Wayland (PipeWire) and X11 desktop support.',
     requirements: 'Ubuntu 22.04+, Fedora 39+, Arch',
     primary: {
-      label: 'Download AppImage',
+      label: 'Download for Linux',
       arch: 'x86_64',
-      format: '.AppImage',
-      size: '~16 MB',
-      href: '#download-linux-appimage',
+      format: 'Binary',
+      size: '~2 MB',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-host-linux-x64',
     },
     secondary: {
       label: 'Debian / Ubuntu',
@@ -95,10 +95,10 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
     requirements: 'Android 10 or newer',
     primary: {
       label: 'Download APK',
-      arch: 'Universal',
+      arch: 'arm64 + armv7',
       format: '.apk',
-      size: '~18 MB',
-      href: '#download-android-apk',
+      size: '~53 MB',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.1/intekdesk-android.apk',
     },
     secondary: {
       label: 'ADB Turbo Bridge',
