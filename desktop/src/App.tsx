@@ -241,7 +241,7 @@ export default function App() {
         </div>
 
         {/* Local Device ID Card */}
-        <div className="mb-6 rounded-2xl border border-cyanGlow/20 bg-gradient-to-br from-cyanGlow/10 via-obsidian/60 to-violetGlow/10 p-4">
+        <div className="id-card-glow mb-6 rounded-2xl border border-[#0A7AFF]/35 p-4">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
               This Device ID
@@ -266,7 +266,7 @@ export default function App() {
               {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
-          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-emerald-400">
+          <div className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300">
             <Lock className="h-3 w-3" />
             <span className="font-mono">{myFingerprint}</span>
           </div>

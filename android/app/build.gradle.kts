@@ -12,11 +12,20 @@ android {
         applicationId = "com.intekct.intekdesk"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.2.6"
+        versionCode = 9
+        versionName = "0.2.7"
     }
 
     signingConfigs {
+        getByName("debug") {
+            val devKs = file("intekdesk-dev.jks")
+            if (devKs.exists()) {
+                storeFile = devKs
+                storePassword = "intekdesk"
+                keyAlias = "intekdesk"
+                keyPassword = "intekdesk"
+            }
+        }
         create("release") {
             val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
@@ -24,6 +33,11 @@ android {
                 storePassword = System.getenv("ANDROID_STORE_PASS")
                 keyAlias = System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword = System.getenv("ANDROID_KEY_PASS")
+            } else if (file("intekdesk-dev.jks").exists()) {
+                storeFile = file("intekdesk-dev.jks")
+                storePassword = "intekdesk"
+                keyAlias = "intekdesk"
+                keyPassword = "intekdesk"
             }
         }
     }
@@ -36,10 +50,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            val ks = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (!ks.isNullOrBlank() && file(ks).exists()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

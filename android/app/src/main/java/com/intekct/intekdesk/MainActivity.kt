@@ -111,11 +111,12 @@ import java.net.Socket
 import java.net.URL
 import kotlin.random.Random
 
-private val IntekNavy = Color(0xFF050E1E)
-private val IntekSurface = Color(0xFF0A1428)
-private val IntekSurfaceAlt = Color(0xFF0F1D36)
-private val IntekBorder = Color(0xFF1E293B)
+private val IntekNavy = Color(0xFF040B18)
+private val IntekSurface = Color(0xFF0A162B)
+private val IntekSurfaceAlt = Color(0xFF112240)
+private val IntekBorder = Color(0xFF1E3256)
 private val IntekRoyalBlue = Color(0xFF0A7AFF)
+private val IntekCyan = Color(0xFF38BDF8)
 private val IntekSlate = Color(0xFF94A3B8)
 private val IntekGreen = Color(0xFF34D399)
 private val IntekRed = Color(0xFFF87171)
@@ -860,9 +861,9 @@ private fun DevicesTab(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
-        color = IntekSurface
+            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.5f), RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        color = IntekSurfaceAlt
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -910,10 +911,10 @@ private fun DevicesTab(
             ) {
                 Text(
                     text = myDeviceId,
-                    color = Color.White,
-                    fontSize = 24.sp,
+                    color = IntekCyan,
+                    fontSize = 25.sp,
                     fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )

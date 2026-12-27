@@ -1,18 +1,18 @@
 {
-  "version": "0.2.6",
+  "version": "0.2.7",
   "releaseDate": "2026-12-27",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.6",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.7",
   "notes": [
-    "IntekDesk v0.2.6 — Persistent Android Device ID & Relay Server address (only changes when you tap Change ID).",
-    "Real-time Android screen sharing via MediaProjection + live Desktop viewport with remote touch control.",
-    "Live Connection Request with receiver Accept/Reject alert on Desktop & Android."
+    "IntekDesk v0.2.7 — Consistent Android APK signing key so all future in-app updates install cleanly without conflicts.",
+    "Refined Midnight Navy + Electric Cyan/Blue UI palette on both Desktop and Android.",
+    "60-second automatic update polling on Android + live MediaProjection screen sharing & touch control."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.6/intekdesk-windows-x64.zip",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.6",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.6/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.6/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.6"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.7/intekdesk-windows-x64.zip",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.7",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.7/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.7/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.7"
   }
 }
