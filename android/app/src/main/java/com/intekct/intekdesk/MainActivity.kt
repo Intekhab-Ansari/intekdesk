@@ -272,6 +272,7 @@ private fun IntekDeskApp() {
     var statusColor by remember { mutableStateOf(IntekSlate) }
     var isBusy by remember { mutableStateOf(false) }
     var activeSessionPeer by remember { mutableStateOf<String?>(null) }
+    var isHostingSession by remember { mutableStateOf(false) }
     var relayWriter by remember { mutableStateOf<PrintWriter?>(null) }
     var incomingRequest by remember { mutableStateOf<IncomingConnectRequest?>(null) }
     val appScope = rememberCoroutineScope()
@@ -392,6 +393,7 @@ private fun IntekDeskApp() {
                                         if (accepted) {
                                             statusText = "Connected to $fromId"
                                             statusColor = IntekGreen
+                                            isHostingSession = false
                                             activeSessionPeer = fromId
                                         } else {
                                             statusText = reason
@@ -645,6 +647,7 @@ private fun IntekDeskApp() {
                     onClick = {
                         val writer = relayWriter
                         incomingRequest = null
+                        isHostingSession = true
                         activeSessionPeer = req.fromId
                         appScope.launch(Dispatchers.IO) {
                             writer?.println(
@@ -693,6 +696,7 @@ private fun IntekDeskApp() {
             myDeviceId = myDeviceId,
             serverAddr = serverAddr.trim(),
             targetId = peer,
+            isHosting = isHostingSession,
             onClose = {
                 val writer = relayWriter
                 activeSessionPeer = null

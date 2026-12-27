@@ -1,6 +1,8 @@
 package com.intekct.intekdesk.ui
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.intekct.intekdesk.bridge.NativeCore
+import com.intekct.intekdesk.service.IntekDeskAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -80,8 +83,86 @@ fun RemoteSessionOverlay(
     myDeviceId: String,
     serverAddr: String,
     targetId: String,
+    isHosting: Boolean = false,
     onClose: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (isHosting) {
+        val touchEnabled = IntekDeskAccessibilityService.instance != null
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NavyBg)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(PillBg)
+                    .border(1.dp, Emerald.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Emerald.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = Emerald, modifier = Modifier.size(28.dp))
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Screen Sharing Active",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Streaming live to Peer $targetId",
+                    color = SlateText,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                if (touchEnabled) {
+                    Text(
+                        text = "● Remote Touch Control Enabled",
+                        color = Emerald,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                } else {
+                    Button(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Enable Remote Touch (Accessibility)", color = Color.White, fontSize = 12.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = onClose,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Stop Sharing", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        return
+    }
     val scope = rememberCoroutineScope()
     var statusLabel by remember { mutableStateOf("Handshaking Noise_XX...") }
     var sasCode by remember { mutableStateOf<String?>(null) }

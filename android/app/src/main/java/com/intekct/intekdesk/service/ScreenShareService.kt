@@ -92,7 +92,7 @@ class ScreenShareService : Service() {
         screenWidth = fullW
         screenHeight = fullH
 
-        val targetW = 540
+        val targetW = 480
         val targetH = ((fullH.toFloat() / fullW.toFloat()) * targetW).toInt().coerceAtLeast(320)
 
         val thread = HandlerThread("IntekDeskCapture").apply { start() }
@@ -114,7 +114,7 @@ class ScreenShareService : Service() {
             val now = System.currentTimeMillis()
             val image = r.acquireLatestImage() ?: return@setOnImageAvailableListener
             try {
-                if (now - lastFrameMs < 95L) return@setOnImageAvailableListener
+                if (now - lastFrameMs < 45L) return@setOnImageAvailableListener
                 lastFrameMs = now
 
                 val plane = image.planes[0]
@@ -133,7 +133,7 @@ class ScreenShareService : Service() {
                 if (cropped !== bitmap) bitmap.recycle()
 
                 val baos = ByteArrayOutputStream()
-                cropped.compress(Bitmap.CompressFormat.JPEG, 60, baos)
+                cropped.compress(Bitmap.CompressFormat.JPEG, 55, baos)
                 cropped.recycle()
 
                 val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)

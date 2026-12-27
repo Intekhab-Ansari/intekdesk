@@ -1,17 +1,18 @@
 {
-  "version": "0.2.8",
+  "version": "0.2.9",
   "releaseDate": "2026-12-27",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.8",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.9",
   "notes": [
-    "IntekDesk v0.2.8 — Fix JNI SetByteArrayRegion table offset in libintekdesk_core.so (fixes crash when starting session).",
-    "Consistent Android APK signing key + live MediaProjection screen sharing & touch control."
+    "IntekDesk v0.2.9 — Clean Screen Sharing Active host view (fixes 'For input string: \"{\"' error on phone).",
+    "Smooth ~15-20 FPS JPEG relay stream + live touch tap, swipe, Back, Home, and Recents control.",
+    "One-tap Accessibility Touch Control shortcut when sharing your Android screen."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.8/intekdesk-windows-x64.zip",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.8",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.8/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.8/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.8"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.9/intekdesk-windows-x64.zip",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.9",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.9/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.9/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.9"
   }
 }
