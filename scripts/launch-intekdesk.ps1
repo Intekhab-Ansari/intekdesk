@@ -18,6 +18,11 @@ if (Test-Path $serverExe) {
     }
 }
 
+# Forward USB-connected Android phone port 21116 to PC relay if adb is available
+if (Get-Command "adb" -ErrorAction SilentlyContinue) {
+    Start-Process -FilePath "adb" -ArgumentList "reverse","tcp:21116","tcp:21116" -WindowStyle Hidden
+}
+
 if (Test-Path $hostExe) {
     if (-not (Get-Process -Name "intekdesk-host" -ErrorAction SilentlyContinue)) {
         $env:INTEKDESK_SERVER = "127.0.0.1:21116"

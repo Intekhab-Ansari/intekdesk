@@ -159,9 +159,12 @@ pub async fn handle_signal_line(
         } => {
             let key = normalize_id(to_id);
             let target_tx = registry.read().await.get(&key).map(|p| p.tx.clone());
-            if let Some(peer_tx) = target_tx {
-                let _ = peer_tx.send(line.to_string());
-            } else {
+            let delivered = match target_tx {
+                Some(peer_tx) => peer_tx.send(line.to_string()).is_ok(),
+                None => false,
+            };
+            if !delivered {
+                registry.write().await.remove(&key);
                 let resp = SignalMessage::ConnectResponse {
                     from_id: to_id.clone(),
                     to_id: from_id.clone(),
@@ -204,9 +207,22 @@ async fn handle_client(stream: TcpStream, addr: SocketAddr, registry: Registry) 
     });
 
     let mut registered_id: Option<String> = None;
+    let mut loop_res: anyhow::Result<()> = Ok(());
 
-    while let Some(line) = lines.next_line().await? {
-        handle_signal_line(&line, addr, &registry, &tx, &mut registered_id).await?;
+    loop {
+        match lines.next_line().await {
+            Ok(Some(line)) => {
+                if let Err(e) = handle_signal_line(&line, addr, &registry, &tx, &mut registered_id).await {
+                    loop_res = Err(e);
+                    break;
+                }
+            }
+            Ok(None) => break,
+            Err(e) => {
+                loop_res = Err(e.into());
+                break;
+            }
+        }
     }
 
     if let Some(id) = registered_id {
@@ -214,7 +230,7 @@ async fn handle_client(stream: TcpStream, addr: SocketAddr, registry: Registry) 
         info!("Peer {id} offline");
     }
     writer_task.abort();
-    Ok(())
+    loop_res
 }
 
 #[cfg(test)]

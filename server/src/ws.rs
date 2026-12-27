@@ -243,19 +243,30 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
     });
 
     let mut registered_id: Option<String> = None;
+    let mut loop_res: anyhow::Result<()> = Ok(());
 
-    while let Some((opcode, payload)) = read_ws_frame(&mut reader).await? {
-        match opcode {
-            0x1 => {
-                if let Ok(text) = String::from_utf8(payload) {
-                    handle_signal_line(&text, addr, &registry, &tx, &mut registered_id).await?;
+    loop {
+        match read_ws_frame(&mut reader).await {
+            Ok(Some((opcode, payload))) => match opcode {
+                0x1 => {
+                    if let Ok(text) = String::from_utf8(payload) {
+                        if let Err(e) = handle_signal_line(&text, addr, &registry, &tx, &mut registered_id).await {
+                            loop_res = Err(e);
+                            break;
+                        }
+                    }
                 }
+                0x8 => break,
+                0x9 => {
+                    let _ = pong_tx.send(payload);
+                }
+                _ => {}
+            },
+            Ok(None) => break,
+            Err(e) => {
+                loop_res = Err(e);
+                break;
             }
-            0x8 => break,
-            0x9 => {
-                let _ = pong_tx.send(payload);
-            }
-            _ => {}
         }
     }
 
@@ -264,5 +275,5 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
         info!("WebSocket peer {id} offline");
     }
     writer_task.abort();
-    Ok(())
+    loop_res
 }
