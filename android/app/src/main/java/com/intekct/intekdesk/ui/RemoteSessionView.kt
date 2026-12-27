@@ -88,6 +88,7 @@ fun RemoteSessionOverlay(
     serverAddr: String,
     targetId: String,
     isHosting: Boolean = false,
+    onMinimize: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -166,6 +167,17 @@ fun RemoteSessionOverlay(
                     }
                 }
                 Spacer(modifier = Modifier.height(20.dp))
+                if (onMinimize != null) {
+                    Button(
+                        onClick = onMinimize,
+                        colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Minimize to App", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
                 Button(
                     onClick = onClose,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),

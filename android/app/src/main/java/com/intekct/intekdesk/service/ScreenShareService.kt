@@ -3,6 +3,7 @@ package com.intekct.intekdesk.service
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -179,25 +180,45 @@ class ScreenShareService : Service() {
             val ch = NotificationChannel(
                 CHANNEL_ID,
                 "IntekDesk Screen Sharing",
-                NotificationManager.IMPORTANCE_LOW
-            )
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
             nm.createNotificationChannel(ch)
         }
     }
 
     private fun buildNotification(): Notification {
+        val stopIntent = Intent(this, ScreenShareService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        return builder
-            .setContentTitle("IntekDesk Screen Sharing Active")
-            .setContentText("Your screen is being streamed over E2EE relay")
+        builder
+            .setContentTitle("IntekDesk Screen Sharing")
+            .setContentText("Connected · Tap Stop to end session")
             .setSmallIcon(R.drawable.ic_intekdesk)
+            .setShowWhen(false)
             .setOngoing(true)
-            .build()
+            .addAction(
+                Notification.Action.Builder(null, "Stop", stopPending).build()
+            )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+        return builder.build()
     }
 
     companion object {

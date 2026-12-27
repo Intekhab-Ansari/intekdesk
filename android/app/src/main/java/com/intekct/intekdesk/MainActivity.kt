@@ -283,6 +283,7 @@ private fun IntekDeskApp() {
     var isBusy by remember { mutableStateOf(false) }
     var activeSessionPeer by remember { mutableStateOf<String?>(null) }
     var isHostingSession by remember { mutableStateOf(false) }
+    var minimizeShareCard by remember { mutableStateOf(false) }
     var relaySender by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var incomingRequest by remember { mutableStateOf<IncomingConnectRequest?>(null) }
     val appScope = rememberCoroutineScope()
@@ -606,6 +607,70 @@ private fun IntekDeskApp() {
                 .padding(horizontal = 20.dp, vertical = 18.dp)
         ) {
             AppHeader(latestVersion = latestVersion, latestUrl = latestUrl)
+            if (activeSessionPeer != null && isHostingSession && minimizeShareCard) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, IntekGreen.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                        .clickable { minimizeShareCard = false },
+                    shape = RoundedCornerShape(14.dp),
+                    color = IntekSurfaceAlt
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(IntekGreen)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Sharing to $activeSessionPeer",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val peer = activeSessionPeer
+                                val sender = relaySender
+                                activeSessionPeer = null
+                                minimizeShareCard = false
+                                context.startService(
+                                    Intent(context, ScreenShareService::class.java).apply {
+                                        action = ScreenShareService.ACTION_STOP
+                                    }
+                                )
+                                if (peer != null) {
+                                    appScope.launch(Dispatchers.IO) {
+                                        sender?.invoke(
+                                            JSONObject()
+                                                .put("type", "SessionEnd")
+                                                .put("from_id", myDeviceId)
+                                                .put("to_id", peer)
+                                                .toString()
+                                        )
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = IntekRed),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Stop", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(18.dp))
 
             Crossfade(targetState = selectedTab, animationSpec = tween(220), label = "tab") { currentTab ->
@@ -766,15 +831,18 @@ private fun IntekDeskApp() {
         )
     }
 
-    activeSessionPeer?.let { peer ->
+    if (activeSessionPeer != null && (!isHostingSession || !minimizeShareCard)) {
+        val peer = activeSessionPeer!!
         RemoteSessionOverlay(
             myDeviceId = myDeviceId,
             serverAddr = serverAddr.trim(),
             targetId = peer,
             isHosting = isHostingSession,
+            onMinimize = if (isHostingSession) { { minimizeShareCard = true } } else null,
             onClose = {
                 val sender = relaySender
                 activeSessionPeer = null
+                minimizeShareCard = false
                 context.startService(
                     Intent(context, ScreenShareService::class.java).apply {
                         action = ScreenShareService.ACTION_STOP
