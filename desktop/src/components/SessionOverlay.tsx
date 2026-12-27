@@ -162,20 +162,23 @@ export function SessionOverlay({
               alt={`Live screen of ${device.name}`}
               draggable={false}
               onPointerDown={(e) => {
+                e.preventDefault();
                 if (!permissions.controlInput) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
                 const pt = getNormalizedPoint(e.clientX, e.clientY);
                 if (pt) {
                   pointerStartRef.current = { x: e.clientX, y: e.clientY, nx: pt.nx, ny: pt.ny };
                 }
               }}
               onPointerUp={(e) => {
+                e.preventDefault();
                 if (!permissions.controlInput || !pointerStartRef.current) return;
                 const start = pointerStartRef.current;
                 pointerStartRef.current = null;
                 const pt = getNormalizedPoint(e.clientX, e.clientY);
                 if (!pt) return;
                 const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-                if (dist < 12) {
+                if (dist < 14) {
                   onSendControl({ kind: 'tap', nx: pt.nx, ny: pt.ny });
                 } else {
                   onSendControl({
@@ -187,7 +190,7 @@ export function SessionOverlay({
                   });
                 }
               }}
-              className="max-h-full max-w-full cursor-default select-none rounded-xl object-contain shadow-2xl"
+              className="max-h-full max-w-full touch-none cursor-default select-none rounded-xl object-contain shadow-2xl"
             />
           ) : (
             <div className="text-center">

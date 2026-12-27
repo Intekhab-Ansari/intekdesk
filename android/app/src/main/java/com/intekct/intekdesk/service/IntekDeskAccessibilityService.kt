@@ -33,7 +33,7 @@ class IntekDeskAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun dispatchTap(x: Float, y: Float, durationMs: Long = 40L): Boolean {
+    fun dispatchTap(x: Float, y: Float, durationMs: Long = 65L): Boolean {
         val path = Path().apply { moveTo(x, y) }
         val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs)
         return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
