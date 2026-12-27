@@ -139,6 +139,7 @@ fun RemoteSessionOverlay(
                 } else {
                     Button(
                         onClick = {
+                            onClose()
                             context.startActivity(
                                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -147,7 +148,7 @@ fun RemoteSessionOverlay(
                         colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Enable Remote Touch (Accessibility)", color = Color.White, fontSize = 12.sp)
+                        Text("Stop & Allow Remote Touch", color = Color.White, fontSize = 12.sp)
                     }
                 }
                 Spacer(modifier = Modifier.height(20.dp))

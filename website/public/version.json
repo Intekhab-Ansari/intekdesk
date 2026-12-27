@@ -1,18 +1,18 @@
 {
-  "version": "0.2.9",
+  "version": "0.2.10",
   "releaseDate": "2026-12-27",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.9",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.10",
   "notes": [
-    "IntekDesk v0.2.9 — Clean Screen Sharing Active host view (fixes 'For input string: \"{\"' error on phone).",
-    "Smooth ~15-20 FPS JPEG relay stream + live touch tap, swipe, Back, Home, and Recents control.",
-    "One-tap Accessibility Touch Control shortcut when sharing your Android screen."
+    "IntekDesk v0.2.10 — One-tap 'Allow Remote Touch Control' card on Android home screen (auto-refreshes when enabled).",
+    "Automatically stops screen-casting before opening Accessibility settings so ColorOS never blocks it.",
+    "Clean Screen Sharing Active host view + ~15-20 FPS JPEG relay stream."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.9/intekdesk-windows-x64.zip",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.9",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.9/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.9/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.9"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.10/intekdesk-windows-x64.zip",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.10",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.10/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.10/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.10"
   }
 }

@@ -67,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -82,6 +83,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -858,8 +862,20 @@ private fun DevicesTab(
     onLaunchStream: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
+    var touchControlEnabled by remember { mutableStateOf(IntekDeskAccessibilityService.instance != null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                touchControlEnabled = IntekDeskAccessibilityService.instance != null
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Local Device ID Card
     Surface(
@@ -975,6 +991,54 @@ private fun DevicesTab(
                 Text("Unlimited", color = IntekRoyalBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    if (!touchControlEnabled) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, IntekRoyalBlue.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp),
+            color = IntekSurfaceAlt
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Allow Remote Touch Control",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Tap Allow → enable IntekDesk once so your PC can tap & swipe.",
+                        color = IntekSlate,
+                        fontSize = 11.sp
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Button(
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
+                ) {
+                    Text("Allow", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
     }
 
     Spacer(modifier = Modifier.height(14.dp))
