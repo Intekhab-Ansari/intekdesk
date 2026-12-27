@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Smartphone,
   Terminal,
+  Trash2,
 } from 'lucide-react';
 import { IncomingRequestModal } from './components/IncomingRequestModal';
 import { PairingModal } from './components/PairingModal';
@@ -31,6 +32,14 @@ import {
 import { Device, Platform, SessionPermissions } from './types';
 
 type Tab = 'devices' | 'security' | 'server';
+
+function formatDeviceId(raw: string): string {
+  const digits = raw.replace(/[^0-9A-Za-z]/g, '');
+  if (digits.length === 9) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6, 9)}`;
+  }
+  return raw;
+}
 
 function PlatformIcon({ platform }: { platform: Platform }) {
   switch (platform) {
@@ -163,6 +172,14 @@ export default function App() {
     setPermissions((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleRemoveDevice = (id: string) => {
+    setDevices((prev) => {
+      const next = prev.filter((d) => d.id !== id);
+      localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
+      return next;
+    });
+  };
+
   const handleQuickConnect = () => {
     const clean = remoteId.trim();
     if (!clean) return;
@@ -265,12 +282,15 @@ export default function App() {
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+              className={`relative flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                 tab === id
-                  ? 'bg-gradient-to-r from-cyanGlow/15 to-indigoGlow/15 text-white ring-1 ring-cyanGlow/30'
+                  ? 'bg-gradient-to-r from-[#0A7AFF]/20 to-indigoGlow/10 text-white ring-1 ring-[#0A7AFF]/40 shadow-[0_4px_20px_rgba(10,122,255,0.18)]'
                   : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
               }`}
             >
+              {tab === id && (
+                <span className="hidden h-4 w-1 rounded-full bg-[#0A7AFF] lg:block" />
+              )}
               <Icon className={`h-4 w-4 ${tab === id ? 'text-cyanGlow' : ''}`} />
               <span>{label}</span>
             </button>
@@ -344,29 +364,33 @@ export default function App() {
         )}
 
         {/* Hero Quick-Connect Banner */}
-        <div className="glass-card relative mb-7 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border-[#0A7AFF]/25 bg-gradient-to-r from-[#071429] via-[#0B1B36] to-[#061020] px-6 py-6">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#0A7AFF]/15 blur-3xl" />
+        <div className="hero-card relative mb-7 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border border-[#0A7AFF]/30 px-6 py-6">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-[#0A7AFF]/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-cyanGlow/10 blur-3xl" />
           <div className="relative flex flex-col gap-2.5">
             <img
               src="/intekdesk-logo-dark.svg"
               alt="IntekDesk Remote Control"
               className="h-14 w-auto sm:h-16"
             />
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0A7AFF]/15 px-3 py-0.5 text-[11px] font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/35">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0A7AFF]/15 px-3 py-1 text-[11px] font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/35">
               <Globe className="h-3 w-3" /> Windows · macOS · Linux · Android
             </span>
           </div>
           <div className="relative flex flex-wrap items-center gap-2.5">
-            <input
-              value={remoteId}
-              onChange={(e) => setRemoteId(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
-              placeholder="Enter Remote ID (e.g. 814-209-663)"
-              className="w-56 rounded-xl border border-white/15 bg-obsidian/90 px-3.5 py-2.5 font-mono text-sm text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:outline-none sm:w-64"
-            />
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#0A7AFF]/70" />
+              <input
+                value={remoteId}
+                onChange={(e) => setRemoteId(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
+                placeholder="Enter Remote ID (e.g. 814-209-663)"
+                className="w-64 rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-72"
+              />
+            </div>
             <button
               onClick={handleQuickConnect}
-              className="flex items-center gap-1.5 rounded-xl bg-[#0A7AFF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.35)] transition hover:-translate-y-0.5 hover:bg-[#1E88FF]"
+              className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0A7AFF] to-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.38)] transition hover:-translate-y-0.5 hover:brightness-110"
             >
               Connect <ArrowRight className="h-4 w-4" />
             </button>
@@ -418,7 +442,7 @@ export default function App() {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3.5">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/5 text-cyanGlow ring-1 ring-white/10 transition group-hover:ring-cyanGlow/40">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#0A7AFF]/15 to-cyanGlow/10 text-cyanGlow ring-1 ring-white/10 transition group-hover:ring-[#0A7AFF]/50">
                         <PlatformIcon platform={device.platform} />
                       </div>
                       <div>
@@ -426,20 +450,29 @@ export default function App() {
                         <p className="text-xs text-slate-400">{device.osVersion}</p>
                       </div>
                     </div>
-                    <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      {device.latencyMs} ms
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        {device.latencyMs} ms
+                      </span>
+                      <button
+                        onClick={() => handleRemoveDevice(device.id)}
+                        title="Remove saved device"
+                        className="rounded-lg p-1 text-slate-500 opacity-0 transition hover:bg-rose-500/15 hover:text-rose-400 group-hover:opacity-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded-md bg-white/5 px-2 py-1 font-mono text-slate-300">
-                      ID: {device.id}
+                    <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-slate-300 ring-1 ring-white/5">
+                      ID: {formatDeviceId(device.id)}
                     </span>
-                    <span className="rounded-md bg-white/5 px-2 py-1 font-mono text-slate-300">
+                    <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-slate-300 ring-1 ring-white/5">
                       {device.fpsCap} FPS
                     </span>
-                    <span className="rounded-md bg-indigoGlow/15 px-2 py-1 font-medium text-indigo-300">
+                    <span className="rounded-md bg-[#0A7AFF]/15 px-2.5 py-1 font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/25">
                       {device.mode === 'adb-turbo'
                         ? 'ADB Turbo'
                         : device.mode === 'relay-e2ee'
@@ -454,7 +487,7 @@ export default function App() {
                     </span>
                     <button
                       onClick={() => setPairingDevice(device)}
-                      className="rounded-xl bg-white/10 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-gradient-to-r hover:from-cyanGlow hover:to-indigoGlow hover:text-obsidian"
+                      className="rounded-xl bg-white/10 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-gradient-to-r hover:from-[#0A7AFF] hover:to-[#2563EB] hover:shadow-[0_4px_16px_rgba(10,122,255,0.35)]"
                     >
                       Connect
                     </button>
