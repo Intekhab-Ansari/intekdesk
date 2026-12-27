@@ -113,6 +113,12 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import kotlin.random.Random
 
 private val IntekNavy = Color(0xFF040B18)
@@ -277,7 +283,7 @@ private fun IntekDeskApp() {
     var isBusy by remember { mutableStateOf(false) }
     var activeSessionPeer by remember { mutableStateOf<String?>(null) }
     var isHostingSession by remember { mutableStateOf(false) }
-    var relayWriter by remember { mutableStateOf<PrintWriter?>(null) }
+    var relaySender by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var incomingRequest by remember { mutableStateOf<IncomingConnectRequest?>(null) }
     val appScope = rememberCoroutineScope()
 
@@ -300,10 +306,10 @@ private fun IntekDeskApp() {
         }
     }
 
-    LaunchedEffect(activeSessionPeer, relayWriter, myDeviceId) {
+    LaunchedEffect(activeSessionPeer, relaySender, myDeviceId) {
         val peer = activeSessionPeer
-        val writer = relayWriter
-        if (peer != null && writer != null) {
+        val sender = relaySender
+        if (peer != null && sender != null) {
             ScreenShareService.onFrameEncoded = { w, h, b64 ->
                 appScope.launch(Dispatchers.IO) {
                     try {
@@ -319,9 +325,7 @@ private fun IntekDeskApp() {
                             .put("to_id", peer)
                             .put("ciphertext_hex", frameJson)
                             .toString()
-                        synchronized(writer) {
-                            writer.println(msg)
-                        }
+                        sender(msg)
                     } catch (_: Exception) {
                     }
                 }
@@ -351,117 +355,184 @@ private fun IntekDeskApp() {
     }
 
     LaunchedEffect(serverAddr, myDeviceId) {
-        withContext(Dispatchers.IO) {
-            while (true) {
-                try {
-                    val parts = serverAddr.trim().split(":")
-                    val host = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
-                    val port = parts.getOrNull(1)?.toIntOrNull() ?: 21116
-                    Socket().use { socket ->
-                        socket.connect(InetSocketAddress(host, port), 3500)
-                        val writer = PrintWriter(socket.getOutputStream(), true)
-                        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                        relayWriter = writer
-
-                        val reg = JSONObject()
-                            .put("type", "Register")
-                            .put("device_id", myDeviceId)
-                            .put("pubkey_hex", "android_client")
-                        writer.println(reg.toString())
-
-                        withContext(Dispatchers.Main) {
-                            if (!isBusy) {
-                                statusText = "Relay Connected ($host:$port)"
-                                statusColor = IntekGreen
-                            }
-                        }
-
-                        while (true) {
-                            val line = reader.readLine() ?: break
-                            val obj = JSONObject(line)
-                            when (obj.optString("type")) {
-                                "ConnectRequest" -> {
-                                    val fromId = obj.optString("from_id")
-                                    val fromName = obj.optString("from_name", "Remote Peer ($fromId)")
-                                    val sasCode = obj.optString("sas_code", "")
-                                    withContext(Dispatchers.Main) {
-                                        incomingRequest = IncomingConnectRequest(fromId, fromName, sasCode)
-                                    }
-                                }
-                                "ConnectResponse" -> {
-                                    val fromId = obj.optString("from_id")
-                                    val accepted = obj.optBoolean("accepted", false)
-                                    val reason = obj.optString("reason", "Connection declined")
-                                    withContext(Dispatchers.Main) {
-                                        isBusy = false
-                                        if (accepted) {
-                                            statusText = "Connected to $fromId"
-                                            statusColor = IntekGreen
-                                            isHostingSession = false
-                                            activeSessionPeer = fromId
-                                        } else {
-                                            statusText = reason
-                                            statusColor = IntekRed
-                                        }
-                                    }
-                                }
-                                "RelayData" -> {
-                                    val payloadRaw = obj.optString("ciphertext_hex", "")
-                                    if (payloadRaw.startsWith("{")) {
-                                        try {
-                                            val p = JSONObject(payloadRaw)
-                                            val svc = IntekDeskAccessibilityService.instance
-                                            val sw = ScreenShareService.screenWidth.toFloat()
-                                            val sh = ScreenShareService.screenHeight.toFloat()
-                                            when (p.optString("kind")) {
-                                                "tap" -> {
-                                                    val nx = p.optDouble("nx", 0.5).toFloat().coerceIn(0f, 1f)
-                                                    val ny = p.optDouble("ny", 0.5).toFloat().coerceIn(0f, 1f)
-                                                    svc?.dispatchTap(nx * sw, ny * sh)
-                                                }
-                                                "swipe" -> {
-                                                    val x1 = p.optDouble("nx1", 0.5).toFloat().coerceIn(0f, 1f) * sw
-                                                    val y1 = p.optDouble("ny1", 0.5).toFloat().coerceIn(0f, 1f) * sh
-                                                    val x2 = p.optDouble("nx2", 0.5).toFloat().coerceIn(0f, 1f) * sw
-                                                    val y2 = p.optDouble("ny2", 0.5).toFloat().coerceIn(0f, 1f) * sh
-                                                    svc?.dispatchSwipe(x1, y1, x2, y2)
-                                                }
-                                                "action" -> {
-                                                    svc?.performSystemAction(p.optString("action", ""))
-                                                }
-                                            }
-                                        } catch (_: Exception) {
-                                        }
-                                    }
-                                }
-                                "SessionEnd" -> {
-                                    val fromId = obj.optString("from_id")
-                                    withContext(Dispatchers.Main) {
-                                        if (activeSessionPeer?.replace("-", "") == fromId.replace("-", "")) {
-                                            activeSessionPeer = null
-                                            context.startService(
-                                                Intent(context, ScreenShareService::class.java).apply {
-                                                    action = ScreenShareService.ACTION_STOP
-                                                }
-                                            )
-                                            statusText = "Session ended by $fromId"
-                                            statusColor = IntekSlate
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } catch (_: Exception) {
-                    relayWriter = null
+        val handleRelayLine: suspend (String) -> Unit = { line ->
+            val obj = JSONObject(line)
+            when (obj.optString("type")) {
+                "ConnectRequest" -> {
+                    val fromId = obj.optString("from_id")
+                    val fromName = obj.optString("from_name", "Remote Peer ($fromId)")
+                    val sasCode = obj.optString("sas_code", "")
                     withContext(Dispatchers.Main) {
-                        if (!isBusy) {
-                            statusText = "Relay offline ($serverAddr)"
+                        incomingRequest = IncomingConnectRequest(fromId, fromName, sasCode)
+                    }
+                }
+                "ConnectResponse" -> {
+                    val fromId = obj.optString("from_id")
+                    val accepted = obj.optBoolean("accepted", false)
+                    val reason = obj.optString("reason", "Connection declined")
+                    withContext(Dispatchers.Main) {
+                        isBusy = false
+                        if (accepted) {
+                            statusText = "Connected to $fromId"
+                            statusColor = IntekGreen
+                            isHostingSession = false
+                            activeSessionPeer = fromId
+                        } else {
+                            statusText = reason
                             statusColor = IntekRed
                         }
                     }
                 }
-                delay(3000)
+                "RelayData" -> {
+                    val payloadRaw = obj.optString("ciphertext_hex", "")
+                    if (payloadRaw.startsWith("{")) {
+                        try {
+                            val p = JSONObject(payloadRaw)
+                            val svc = IntekDeskAccessibilityService.instance
+                            val sw = ScreenShareService.screenWidth.toFloat()
+                            val sh = ScreenShareService.screenHeight.toFloat()
+                            when (p.optString("kind")) {
+                                "tap" -> {
+                                    val nx = p.optDouble("nx", 0.5).toFloat().coerceIn(0f, 1f)
+                                    val ny = p.optDouble("ny", 0.5).toFloat().coerceIn(0f, 1f)
+                                    svc?.dispatchTap(nx * sw, ny * sh)
+                                }
+                                "swipe" -> {
+                                    val x1 = p.optDouble("nx1", 0.5).toFloat().coerceIn(0f, 1f) * sw
+                                    val y1 = p.optDouble("ny1", 0.5).toFloat().coerceIn(0f, 1f) * sh
+                                    val x2 = p.optDouble("nx2", 0.5).toFloat().coerceIn(0f, 1f) * sw
+                                    val y2 = p.optDouble("ny2", 0.5).toFloat().coerceIn(0f, 1f) * sh
+                                    svc?.dispatchSwipe(x1, y1, x2, y2)
+                                }
+                                "action" -> {
+                                    svc?.performSystemAction(p.optString("action", ""))
+                                }
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                "SessionEnd" -> {
+                    val fromId = obj.optString("from_id")
+                    withContext(Dispatchers.Main) {
+                        if (activeSessionPeer?.replace("-", "") == fromId.replace("-", "")) {
+                            activeSessionPeer = null
+                            context.startService(
+                                Intent(context, ScreenShareService::class.java).apply {
+                                    action = ScreenShareService.ACTION_STOP
+                                }
+                            )
+                            statusText = "Session ended by $fromId"
+                            statusColor = IntekSlate
+                        }
+                    }
+                }
+            }
+        }
+
+        withContext(Dispatchers.IO) {
+            val addr = serverAddr.trim()
+            if (addr.startsWith("ws://") || addr.startsWith("wss://")) {
+                val client = OkHttpClient.Builder()
+                    .pingInterval(20, TimeUnit.SECONDS)
+                    .connectTimeout(6, TimeUnit.SECONDS)
+                    .readTimeout(0, TimeUnit.MILLISECONDS)
+                    .build()
+                while (true) {
+                    val closedLatch = kotlinx.coroutines.CompletableDeferred<Unit>()
+                    val req = Request.Builder().url(addr).build()
+                    val ws = client.newWebSocket(req, object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            relaySender = { msg -> webSocket.send(msg) }
+                            webSocket.send(
+                                JSONObject()
+                                    .put("type", "Register")
+                                    .put("device_id", myDeviceId)
+                                    .put("pubkey_hex", "android_client")
+                                    .toString()
+                            )
+                            appScope.launch(Dispatchers.Main) {
+                                if (!isBusy) {
+                                    statusText = "Relay Connected ($addr)"
+                                    statusColor = IntekGreen
+                                }
+                            }
+                        }
+
+                        override fun onMessage(webSocket: WebSocket, text: String) {
+                            appScope.launch(Dispatchers.IO) {
+                                try {
+                                    handleRelayLine(text)
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+
+                        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                            relaySender = null
+                            closedLatch.complete(Unit)
+                        }
+
+                        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                            relaySender = null
+                            appScope.launch(Dispatchers.Main) {
+                                if (!isBusy) {
+                                    statusText = "Relay offline ($addr)"
+                                    statusColor = IntekRed
+                                }
+                            }
+                            closedLatch.complete(Unit)
+                        }
+                    })
+                    try {
+                        closedLatch.await()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        ws.close(1000, "reconnecting")
+                        throw e
+                    }
+                    delay(3000)
+                }
+            } else {
+                while (true) {
+                    try {
+                        val parts = addr.split(":")
+                        val host = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+                        val port = parts.getOrNull(1)?.toIntOrNull() ?: 21116
+                        Socket().use { socket ->
+                            socket.connect(InetSocketAddress(host, port), 3500)
+                            val writer = PrintWriter(socket.getOutputStream(), true)
+                            val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                            relaySender = { msg -> synchronized(writer) { writer.println(msg) } }
+
+                            val reg = JSONObject()
+                                .put("type", "Register")
+                                .put("device_id", myDeviceId)
+                                .put("pubkey_hex", "android_client")
+                            writer.println(reg.toString())
+
+                            withContext(Dispatchers.Main) {
+                                if (!isBusy) {
+                                    statusText = "Relay Connected ($host:$port)"
+                                    statusColor = IntekGreen
+                                }
+                            }
+
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                handleRelayLine(line)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        relaySender = null
+                        withContext(Dispatchers.Main) {
+                            if (!isBusy) {
+                                statusText = "Relay offline ($serverAddr)"
+                                statusColor = IntekRed
+                            }
+                        }
+                    }
+                    delay(3000)
+                }
             }
         }
     }
@@ -565,8 +636,8 @@ private fun IntekDeskApp() {
                             onLaunchStream = { peerId ->
                                 val clean = peerId.trim()
                                 if (clean.isNotEmpty()) {
-                                    val writer = relayWriter
-                                    if (writer == null) {
+                                    val sender = relaySender
+                                    if (sender == null) {
                                         statusText = "Relay offline ($serverAddr)"
                                         statusColor = IntekRed
                                     } else {
@@ -581,7 +652,7 @@ private fun IntekDeskApp() {
                                                 .put("to_id", clean)
                                                 .put("from_name", "Android ($myDeviceId)")
                                                 .put("sas_code", sas)
-                                            writer.println(req.toString())
+                                            sender(req.toString())
                                         }
                                     }
                                 }
@@ -617,10 +688,10 @@ private fun IntekDeskApp() {
         }
         AlertDialog(
             onDismissRequest = {
-                val writer = relayWriter
+                val sender = relaySender
                 incomingRequest = null
                 appScope.launch(Dispatchers.IO) {
-                    writer?.println(
+                    sender?.invoke(
                         JSONObject()
                             .put("type", "ConnectResponse")
                             .put("from_id", myDeviceId)
@@ -649,12 +720,12 @@ private fun IntekDeskApp() {
             confirmButton = {
                 Button(
                     onClick = {
-                        val writer = relayWriter
+                        val sender = relaySender
                         incomingRequest = null
                         isHostingSession = true
                         activeSessionPeer = req.fromId
                         appScope.launch(Dispatchers.IO) {
-                            writer?.println(
+                            sender?.invoke(
                                 JSONObject()
                                     .put("type", "ConnectResponse")
                                     .put("from_id", myDeviceId)
@@ -674,10 +745,10 @@ private fun IntekDeskApp() {
             dismissButton = {
                 TextButton(
                     onClick = {
-                        val writer = relayWriter
+                        val sender = relaySender
                         incomingRequest = null
                         appScope.launch(Dispatchers.IO) {
-                            writer?.println(
+                            sender?.invoke(
                                 JSONObject()
                                     .put("type", "ConnectResponse")
                                     .put("from_id", myDeviceId)
@@ -702,7 +773,7 @@ private fun IntekDeskApp() {
             targetId = peer,
             isHosting = isHostingSession,
             onClose = {
-                val writer = relayWriter
+                val sender = relaySender
                 activeSessionPeer = null
                 context.startService(
                     Intent(context, ScreenShareService::class.java).apply {
@@ -710,7 +781,7 @@ private fun IntekDeskApp() {
                     }
                 )
                 appScope.launch(Dispatchers.IO) {
-                    writer?.println(
+                    sender?.invoke(
                         JSONObject()
                             .put("type", "SessionEnd")
                             .put("from_id", myDeviceId)

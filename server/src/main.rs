@@ -8,8 +8,13 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let bind_addr = std::env::var("INTEKDESK_BIND").unwrap_or_else(|_| "0.0.0.0:21116".to_string());
-    let ws_bind_addr =
-        std::env::var("INTEKDESK_WS_BIND").unwrap_or_else(|_| "0.0.0.0:21117".to_string());
+    let ws_bind_addr = std::env::var("INTEKDESK_WS_BIND").unwrap_or_else(|_| {
+        if let Ok(port) = std::env::var("PORT") {
+            format!("0.0.0.0:{port}")
+        } else {
+            "0.0.0.0:21117".to_string()
+        }
+    });
 
     let tcp_listener = TcpListener::bind(&bind_addr).await?;
     let ws_listener = TcpListener::bind(&ws_bind_addr).await?;

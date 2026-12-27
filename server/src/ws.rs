@@ -206,9 +206,13 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
         });
 
     let Some(key) = ws_key else {
-        let _ = stream
-            .write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
-            .await;
+        let body = r#"{"status":"ok","service":"intekdesk-relay"}"#;
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        let _ = stream.write_all(resp.as_bytes()).await;
         return Ok(());
     };
 
