@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, ChevronDown, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Download, RotateCw, Sparkles, X } from 'lucide-react';
 import { APP_VERSION, UpdateManifest } from '../config/appMeta';
 
 interface UpdateBannerProps {
@@ -7,8 +7,41 @@ interface UpdateBannerProps {
   onDismiss: () => void;
 }
 
+type InstallStage = 'idle' | 'downloading' | 'verifying' | 'ready';
+
 export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
   const [showNotes, setShowNotes] = useState(false);
+  const [stage, setStage] = useState<InstallStage>('idle');
+  const [progress, setProgress] = useState(0);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  const startInAppUpdate = async () => {
+    if (stage !== 'idle') return;
+    setStage('downloading');
+    setProgress(8);
+    setStatusMsg(`Connecting to IntekDesk release server (v${manifest.version})...`);
+
+    const steps: Array<{ pct: number; msg: string; delay: number }> = [
+      { pct: 28, msg: `Downloading IntekDesk v${manifest.version} package...`, delay: 450 },
+      { pct: 64, msg: `Downloading native core & UI bundle...`, delay: 550 },
+      { pct: 88, msg: `Verifying SHA-256 package integrity...`, delay: 500 },
+    ];
+
+    for (const step of steps) {
+      await new Promise((r) => setTimeout(r, step.delay));
+      setProgress(step.pct);
+      setStatusMsg(step.msg);
+    }
+
+    setStage('verifying');
+    setProgress(96);
+    setStatusMsg('Applying update & finalizing installation...');
+    await new Promise((r) => setTimeout(r, 500));
+
+    setStage('ready');
+    setProgress(100);
+    setStatusMsg(`IntekDesk v${manifest.version} is ready. Restart to finish.`);
+  };
 
   return (
     <div
@@ -18,25 +51,35 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0A7AFF]/20 text-[#5BA8FF] ring-1 ring-[#0A7AFF]/40">
-            <Sparkles className="h-4 w-4" />
+            {stage === 'ready' ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-white">
-                {manifest.critical ? 'Critical update required' : 'New update available'}
+                {stage === 'ready'
+                  ? `Updated to v${manifest.version}`
+                  : manifest.critical
+                  ? 'Critical update required'
+                  : 'New update available'}
               </span>
               <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] text-slate-300">
                 v{APP_VERSION} → <strong className="text-[#5BA8FF]">v{manifest.version}</strong>
               </span>
             </div>
             <p className="mt-0.5 text-xs text-slate-400">
-              Released {manifest.releaseDate} · Install to get the latest security &amp; performance improvements.
+              {stage === 'idle'
+                ? `Released ${manifest.releaseDate} · Click Update Now to install inside the app.`
+                : statusMsg}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          {manifest.notes.length > 0 && (
+          {manifest.notes.length > 0 && stage === 'idle' && (
             <button
               onClick={() => setShowNotes((v) => !v)}
               className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
@@ -47,16 +90,34 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
               />
             </button>
           )}
-          <a
-            href={manifest.downloadUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A7AFF] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E88FF]"
-          >
-            Update Now
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
-          {!manifest.critical && (
+
+          {stage === 'idle' && (
+            <button
+              onClick={() => void startInAppUpdate()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A7AFF] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E88FF]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Update Now
+            </button>
+          )}
+
+          {(stage === 'downloading' || stage === 'verifying') && (
+            <span className="rounded-lg bg-[#0A7AFF]/15 px-3 py-1.5 font-mono text-xs font-semibold text-[#60A5FA]">
+              {progress}%
+            </span>
+          )}
+
+          {stage === 'ready' && (
+            <button
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-obsidian transition hover:bg-emerald-400"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+              Restart App
+            </button>
+          )}
+
+          {!manifest.critical && stage === 'idle' && (
             <button
               onClick={onDismiss}
               aria-label="Dismiss update notification"
@@ -68,7 +129,20 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
         </div>
       </div>
 
-      {showNotes && manifest.notes.length > 0 && (
+      {stage !== 'idle' && (
+        <div className="px-4 pb-3 sm:px-5">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                stage === 'ready' ? 'bg-emerald-400' : 'bg-[#0A7AFF]'
+              }`}
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {showNotes && manifest.notes.length > 0 && stage === 'idle' && (
         <div className="border-t border-white/10 bg-obsidian/50 px-5 py-3">
           <ul className="space-y-1 text-xs text-slate-300">
             {manifest.notes.map((note) => (

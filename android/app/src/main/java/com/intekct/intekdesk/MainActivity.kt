@@ -49,6 +49,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -61,6 +62,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.intekct.intekdesk.bridge.NativeCore
 import com.intekct.intekdesk.service.IntekDeskAccessibilityService
 import com.intekct.intekdesk.ui.RemoteSessionOverlay
@@ -90,6 +93,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.io.PrintWriter
 import java.net.HttpURLConnection
@@ -421,32 +426,69 @@ private fun AppHeader(latestVersion: String?, latestUrl: String) {
         }
 
         if (latestVersion != null) {
+            var downloading by remember { mutableStateOf(false) }
+            var progress by remember { mutableFloatStateOf(0f) }
+            var updateMsg by remember { mutableStateOf("Update available: v$latestVersion") }
+            val scope = rememberCoroutineScope()
+
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(IntekRoyalBlue.copy(alpha = 0.14f))
                     .border(1.dp, IntekRoyalBlue.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                    .clickable {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestUrl)))
+                    .clickable(enabled = !downloading) {
+                        downloading = true
+                        updateMsg = "Downloading v$latestVersion..."
+                        scope.launch {
+                            downloadAndInstallApk(
+                                context = context,
+                                apkUrl = latestUrl,
+                                onProgress = { pct, mbText ->
+                                    progress = pct
+                                    updateMsg = "Downloading v$latestVersion · $mbText"
+                                },
+                                onError = { err ->
+                                    downloading = false
+                                    updateMsg = "Update failed: $err"
+                                }
+                            )
+                        }
                     }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text = "Update available: v$latestVersion",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Update →",
-                    color = IntekRoyalBlue,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = updateMsg,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = if (downloading) "${(progress * 100).toInt()}%" else "Update Now",
+                        color = IntekRoyalBlue,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (downloading) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = IntekRoyalBlue,
+                        trackColor = Color.White.copy(alpha = 0.12f)
+                    )
+                }
             }
         }
     }
@@ -921,5 +963,64 @@ private suspend fun testRelayConnection(
         }
     } catch (e: Exception) {
         "Relay error: ${e.message ?: "unreachable"}" to false
+    }
+}
+
+private suspend fun downloadAndInstallApk(
+    context: Context,
+    apkUrl: String,
+    onProgress: (Float, String) -> Unit,
+    onError: (String) -> Unit
+) = withContext(Dispatchers.IO) {
+    try {
+        val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 10_000
+            readTimeout = 30_000
+        }
+        val total = conn.contentLengthLong.coerceAtLeast(1L)
+        val outFile = File(context.cacheDir, "intekdesk-update.apk")
+
+        conn.inputStream.use { input ->
+            FileOutputStream(outFile).use { output ->
+                val buf = ByteArray(16 * 1024)
+                var downloaded = 0L
+                var lastReport = 0L
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    output.write(buf, 0, read)
+                    downloaded += read
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport > 150) {
+                        lastReport = now
+                        val pct = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                        val mbDone = "%.1f".format(downloaded / (1024.0 * 1024.0))
+                        val mbTotal = "%.1f".format(total / (1024.0 * 1024.0))
+                        withContext(Dispatchers.Main) {
+                            onProgress(pct, "$mbDone / $mbTotal MB")
+                        }
+                    }
+                }
+            }
+        }
+
+        val apkUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            outFile
+        )
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        withContext(Dispatchers.Main) {
+            onProgress(1f, "Ready — opening installer...")
+            context.startActivity(installIntent)
+        }
+    } catch (e: Exception) {
+        withContext(Dispatchers.Main) {
+            onError(e.message ?: "download error")
+        }
     }
 }
