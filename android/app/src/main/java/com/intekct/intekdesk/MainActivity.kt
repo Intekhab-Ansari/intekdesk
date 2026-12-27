@@ -250,10 +250,19 @@ private fun IntekDeskApp() {
 
     var latestVersion by remember { mutableStateOf<String?>(null) }
     var latestUrl by remember { mutableStateOf("https://intekdesk.vercel.app/#downloads") }
+    val context = LocalContext.current
+    val installedVersion = remember {
+        try {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.versionName ?: "0.2.2"
+        } catch (_: Exception) {
+            "0.2.2"
+        }
+    }
 
     LaunchedEffect(Unit) {
         val update = fetchLatestVersion()
-        if (update != null && update.first != "0.1.1") {
+        if (update != null && isNewerVersion(update.first, installedVersion)) {
             latestVersion = update.first
             latestUrl = update.second
         }
@@ -353,7 +362,11 @@ private fun IntekDeskApp() {
                             }
                         )
                         1 -> ControlTab()
-                        2 -> SecurityTab(latestVersion = latestVersion, latestUrl = latestUrl)
+                        2 -> SecurityTab(
+                            installedVersion = installedVersion,
+                            latestVersion = latestVersion,
+                            latestUrl = latestUrl
+                        )
                     }
                 }
             }
@@ -843,7 +856,7 @@ private fun PermissionToggleRow(label: String, checked: Boolean, onChange: (Bool
 }
 
 @Composable
-private fun SecurityTab(latestVersion: String?, latestUrl: String) {
+private fun SecurityTab(installedVersion: String, latestVersion: String?, latestUrl: String) {
     val context = LocalContext.current
     val items = listOf(
         "Session Encryption" to "Noise_XX_25519_ChaChaPoly_BLAKE2s",
@@ -890,7 +903,7 @@ private fun SecurityTab(latestVersion: String?, latestUrl: String) {
             Column {
                 Text("App Version", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 Text(
-                    text = if (latestVersion != null) "v0.1.1 installed · v$latestVersion available" else "v0.1.1 · Up to date",
+                    text = if (latestVersion != null) "v$installedVersion installed · v$latestVersion available" else "v$installedVersion · Up to date",
                     color = IntekSlate,
                     fontSize = 12.sp
                 )
@@ -898,6 +911,18 @@ private fun SecurityTab(latestVersion: String?, latestUrl: String) {
             Icon(Icons.Rounded.Refresh, contentDescription = null, tint = IntekRoyalBlue)
         }
     }
+}
+
+private fun isNewerVersion(latest: String, current: String): Boolean {
+    fun parse(v: String) = v.removePrefix("v").substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+    val a = parse(latest)
+    val b = parse(current)
+    val len = maxOf(a.size, b.size)
+    for (i in 0 until len) {
+        val diff = a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }
+        if (diff != 0) return diff > 0
+    }
+    return false
 }
 
 private suspend fun fetchLatestVersion(): Pair<String, String>? = withContext(Dispatchers.IO) {
