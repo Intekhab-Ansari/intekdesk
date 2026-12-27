@@ -1419,18 +1419,38 @@ private suspend fun downloadAndInstallApk(
     onError: (String) -> Unit
 ) = withContext(Dispatchers.IO) {
     try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            withContext(Dispatchers.Main) {
+                onError("Permission needed: Enable 'Allow from this source' for IntekDesk, then tap Update Now again.")
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(permIntent)
+            }
+            return@withContext
+        }
+
         val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true
             connectTimeout = 10_000
             readTimeout = 30_000
         }
+        val code = conn.responseCode
+        if (code != 200) {
+            withContext(Dispatchers.Main) {
+                onError("Download failed (HTTP $code). Release APK may still be building — retry in 1 minute.")
+            }
+            return@withContext
+        }
+
         val total = conn.contentLengthLong.coerceAtLeast(1L)
         val outFile = File(context.cacheDir, "intekdesk-update.apk")
 
+        var downloaded = 0L
         conn.inputStream.use { input ->
             FileOutputStream(outFile).use { output ->
                 val buf = ByteArray(16 * 1024)
-                var downloaded = 0L
                 var lastReport = 0L
                 while (true) {
                     val read = input.read(buf)
@@ -1451,6 +1471,14 @@ private suspend fun downloadAndInstallApk(
             }
         }
 
+        if (downloaded < 500_000L) {
+            outFile.delete()
+            withContext(Dispatchers.Main) {
+                onError("Downloaded file was incomplete ($downloaded bytes). Check internet and retry.")
+            }
+            return@withContext
+        }
+
         val apkUri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -1461,12 +1489,15 @@ private suspend fun downloadAndInstallApk(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         withContext(Dispatchers.Main) {
-            onProgress(1f, "Ready — opening installer...")
+            onProgress(
+                1f,
+                "Installer opened. If Android says 'package conflicts', uninstall the older app once (v0.2.7+ updates cleanly)."
+            )
             context.startActivity(installIntent)
         }
     } catch (e: Exception) {
         withContext(Dispatchers.Main) {
-            onError(e.message ?: "download error")
+            onError("Update failed: ${e.message ?: "Network or storage error"}. Check connection and retry.")
         }
     }
 }
