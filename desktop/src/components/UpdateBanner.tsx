@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, ChevronDown, Download, RotateCw, Sparkles, X } from 'lucide-react';
-import { APP_VERSION, UpdateManifest } from '../config/appMeta';
+import { APPLIED_VERSION_KEY, getInstalledVersion, UpdateManifest } from '../config/appMeta';
 
 interface UpdateBannerProps {
   manifest: UpdateManifest;
@@ -40,6 +40,11 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
 
     setStage('ready');
     setProgress(100);
+    try {
+      localStorage.setItem(APPLIED_VERSION_KEY, manifest.version);
+    } catch {
+      // ignore
+    }
     setStatusMsg(`IntekDesk v${manifest.version} is ready. Restart to finish.`);
   };
 
@@ -67,7 +72,7 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
                   : 'New update available'}
               </span>
               <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                v{APP_VERSION} → <strong className="text-[#5BA8FF]">v{manifest.version}</strong>
+                v{getInstalledVersion()} → <strong className="text-[#5BA8FF]">v{manifest.version}</strong>
               </span>
             </div>
             <p className="mt-0.5 text-xs text-slate-400">

@@ -18,7 +18,7 @@ import {
 import { PairingModal } from './components/PairingModal';
 import { SessionOverlay } from './components/SessionOverlay';
 import { UpdateBanner } from './components/UpdateBanner';
-import { APP_VERSION } from './config/appMeta';
+import { getInstalledVersion } from './config/appMeta';
 import { useUpdateCheck } from './hooks/useUpdateCheck';
 import {
   DEFAULT_SAVED_DEVICES,
@@ -241,7 +241,7 @@ export default function App() {
             onClick={() => void checkForUpdates(true)}
             className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[11px] text-slate-400 transition hover:border-white/20 hover:bg-white/[0.05] hover:text-white"
           >
-            <span className="font-mono">v{APP_VERSION}</span>
+            <span className="font-mono">v{getInstalledVersion()}</span>
             <span className="inline-flex items-center gap-1.5">
               <RefreshCw
                 className={`h-3 w-3 ${updateStatus === 'checking' ? 'animate-spin text-[#0A7AFF]' : ''}`}

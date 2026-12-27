@@ -1,6 +1,19 @@
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.2';
+export const APPLIED_VERSION_KEY = 'intekdesk_applied_version';
 export const UPDATE_MANIFEST_URL = 'https://intekdesk.vercel.app/version.json';
 export const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+export function getInstalledVersion(): string {
+  try {
+    const saved = localStorage.getItem(APPLIED_VERSION_KEY);
+    if (saved && compareVersions(saved, APP_VERSION) > 0) {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return APP_VERSION;
+}
 
 export interface UpdateManifest {
   version: string;

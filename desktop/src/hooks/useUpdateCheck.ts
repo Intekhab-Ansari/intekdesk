@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  APP_VERSION,
   compareVersions,
+  getInstalledVersion,
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_MANIFEST_URL,
   UpdateManifest,
@@ -25,7 +25,7 @@ export function useUpdateCheck() {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = (await response.json()) as UpdateManifest;
 
-      if (compareVersions(data.version, APP_VERSION) > 0) {
+      if (compareVersions(data.version, getInstalledVersion()) > 0) {
         setManifest(data);
         setStatus('available');
         const savedDismissed = localStorage.getItem(DISMISSED_KEY);
