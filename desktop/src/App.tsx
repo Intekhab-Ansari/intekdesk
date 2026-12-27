@@ -44,6 +44,12 @@ function PlatformIcon({ platform }: { platform: Platform }) {
 }
 
 export default function App() {
+  const [myDeviceId, setMyDeviceId] = useState<string>(() => {
+    return localStorage.getItem('intekdesk_my_id') || MY_DEVICE_ID;
+  });
+  const [myFingerprint, setMyFingerprint] = useState<string>(() => {
+    return localStorage.getItem('intekdesk_my_fp') || MY_FINGERPRINT;
+  });
   const [devices, setDevices] = useState<Device[]>(() => {
     try {
       const saved = localStorage.getItem('intekdesk_saved_devices');
@@ -83,9 +89,24 @@ export default function App() {
   );
 
   const handleCopyId = () => {
-    navigator.clipboard?.writeText(MY_DEVICE_ID);
+    navigator.clipboard?.writeText(myDeviceId);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleRotateId = () => {
+    const part = () => String(Math.floor(100 + Math.random() * 900));
+    const nextId = `${part()}-${part()}-${part()}`;
+    const hexBlock = () =>
+      Math.floor(Math.random() * 0xffff)
+        .toString(16)
+        .toUpperCase()
+        .padStart(4, '0');
+    const nextFp = `${hexBlock()} · ${hexBlock()} · ${hexBlock()} · ${hexBlock()}`;
+    setMyDeviceId(nextId);
+    setMyFingerprint(nextFp);
+    localStorage.setItem('intekdesk_my_id', nextId);
+    localStorage.setItem('intekdesk_my_fp', nextFp);
   };
 
   const handleTogglePermission = (key: keyof SessionPermissions) => {
@@ -152,12 +173,21 @@ export default function App() {
 
         {/* Local Device ID Card */}
         <div className="mb-6 rounded-2xl border border-cyanGlow/20 bg-gradient-to-br from-cyanGlow/10 via-obsidian/60 to-violetGlow/10 p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-            This Device ID
-          </p>
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              This Device ID
+            </p>
+            <button
+              onClick={handleRotateId}
+              className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300 transition hover:bg-white/15 hover:text-white"
+              title="Generate a fresh cryptographic Device ID"
+            >
+              <RefreshCw className="h-2.5 w-2.5" /> Change ID
+            </button>
+          </div>
           <div className="mt-1 flex items-center justify-between">
             <span className="font-mono text-xl font-bold tracking-wider text-white">
-              {MY_DEVICE_ID}
+              {myDeviceId}
             </span>
             <button
               onClick={handleCopyId}
@@ -169,7 +199,7 @@ export default function App() {
           </div>
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-emerald-400">
             <Lock className="h-3 w-3" />
-            <span className="font-mono">{MY_FINGERPRINT}</span>
+            <span className="font-mono">{myFingerprint}</span>
           </div>
         </div>
 

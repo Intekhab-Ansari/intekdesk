@@ -34,6 +34,33 @@ jobs:
           name: intekdesk-windows-x64
           path: dist/*
 
+  build-desktop-installer:
+    name: Build Native Windows Tauri App (.exe / .msi)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Build Tauri native Windows app
+        working-directory: desktop
+        run: npx @tauri-apps/cli@2 build
+      - name: Package Tauri installers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-desktop | Out-Null
+          Get-ChildItem desktop/src-tauri/target/release/bundle -Include *.exe,*.msi -Recurse | Copy-Item -Destination release-desktop/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intekdesk-desktop-installer
+          path: release-desktop/*
+
   build-linux:
     name: Build Linux x64 binaries
     runs-on: ubuntu-latest
@@ -102,7 +129,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-linux, build-android]
+    needs: [build-windows, build-desktop-installer, build-linux, build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

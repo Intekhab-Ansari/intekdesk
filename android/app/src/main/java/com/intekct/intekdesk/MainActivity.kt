@@ -235,7 +235,7 @@ private fun IntekSplashOverlay() {
 @Composable
 private fun IntekDeskApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val myDeviceId = remember { generateLocalId() }
+    var myDeviceId by remember { mutableStateOf(generateLocalId()) }
     var serverAddr by remember { mutableStateOf("127.0.0.1:21116") }
     var targetId by remember { mutableStateOf("") }
     var statusText by remember { mutableStateOf("Ready to connect") }
@@ -330,6 +330,7 @@ private fun IntekDeskApp() {
                     when (currentTab) {
                         0 -> DevicesTab(
                             myDeviceId = myDeviceId,
+                            onRotateId = { myDeviceId = generateLocalId() },
                             serverAddr = serverAddr,
                             onServerChange = { serverAddr = it },
                             targetId = targetId,
@@ -454,6 +455,7 @@ private fun AppHeader(latestVersion: String?, latestUrl: String) {
 @Composable
 private fun DevicesTab(
     myDeviceId: String,
+    onRotateId: () -> Unit,
     serverAddr: String,
     onServerChange: (String) -> Unit,
     targetId: String,
@@ -498,21 +500,36 @@ private fun DevicesTab(
                     fontWeight = FontWeight.Bold
                 )
             }
-            IconButton(
-                onClick = {
-                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cb.setPrimaryClip(ClipData.newPlainText("IntekDesk ID", myDeviceId))
-                    copied = true
-                },
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(IntekSurfaceAlt)
-            ) {
-                Icon(
-                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                    contentDescription = "Copy ID",
-                    tint = if (copied) IntekGreen else IntekRoyalBlue
-                )
+            Row {
+                IconButton(
+                    onClick = onRotateId,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(IntekSurfaceAlt)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Change Device ID",
+                        tint = IntekSlate
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(
+                    onClick = {
+                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cb.setPrimaryClip(ClipData.newPlainText("IntekDesk ID", myDeviceId))
+                        copied = true
+                    },
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(IntekSurfaceAlt)
+                ) {
+                    Icon(
+                        imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy ID",
+                        tint = if (copied) IntekGreen else IntekRoyalBlue
+                    )
+                }
             }
         }
     }

@@ -11,6 +11,7 @@ $desktopDir = Join-Path $root "desktop"
 
 if (Test-Path $serverExe) {
     if (-not (Get-Process -Name "intekdesk-server" -ErrorAction SilentlyContinue)) {
+        $env:INTEKDESK_BIND = "0.0.0.0:21116"
         Start-Process -FilePath $serverExe -WindowStyle Minimized
         Start-Sleep -Milliseconds 600
     }
