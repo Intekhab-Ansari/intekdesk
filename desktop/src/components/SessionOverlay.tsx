@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   EyeOff,
@@ -19,6 +19,7 @@ import { Device, SessionPermissions } from '../types';
 
 interface SessionOverlayProps {
   device: Device;
+  role?: 'viewer' | 'host';
   permissions: SessionPermissions;
   remoteFrame: RemoteFrame | null;
   onSendControl: (payload: Record<string, unknown>) => void;
@@ -28,6 +29,7 @@ interface SessionOverlayProps {
 
 export function SessionOverlay({
   device,
+  role = 'viewer',
   permissions,
   remoteFrame,
   onSendControl,
@@ -36,8 +38,72 @@ export function SessionOverlay({
 }: SessionOverlayProps) {
   const [showDrawer, setShowDrawer] = useState(false);
   const [showKeyMapper, setShowKeyMapper] = useState(device.platform === 'android');
+  const [hostSharing, setHostSharing] = useState(false);
+  const [hostError, setHostError] = useState<string | null>(null);
+  const hostVideoRef = useRef<HTMLVideoElement | null>(null);
+  const hostStreamRef = useRef<MediaStream | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number; nx: number; ny: number } | null>(null);
+
+  const startHostCapture = async () => {
+    setHostError(null);
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 12, max: 15 } },
+        audio: false,
+      });
+      hostStreamRef.current = stream;
+      setHostSharing(true);
+      if (hostVideoRef.current) {
+        hostVideoRef.current.srcObject = stream;
+        await hostVideoRef.current.play();
+      }
+      stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+        setHostSharing(false);
+        onDisconnect();
+      });
+    } catch (err) {
+      setHostError(err instanceof Error ? err.message : 'Screen capture permission declined');
+    }
+  };
+
+  useEffect(() => {
+    if (role !== 'host' || !hostSharing) return;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const timer = window.setInterval(() => {
+      const video = hostVideoRef.current;
+      if (!video || !ctx || video.videoWidth <= 0 || video.videoHeight <= 0) return;
+      const targetW = Math.min(960, video.videoWidth);
+      const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.drawImage(video, 0, 0, targetW, targetH);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+      const idx = dataUrl.indexOf(',');
+      if (idx > 0) {
+        onSendControl({
+          kind: 'frame',
+          w: targetW,
+          h: targetH,
+          jpeg: dataUrl.slice(idx + 1),
+        });
+      }
+    }, 85);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [role, hostSharing, onSendControl]);
+
+  useEffect(() => {
+    return () => {
+      hostStreamRef.current?.getTracks().forEach((t) => t.stop());
+      hostStreamRef.current = null;
+    };
+  }, []);
 
   const getNormalizedPoint = (clientX: number, clientY: number) => {
     const el = imgRef.current;
@@ -155,7 +221,57 @@ export function SessionOverlay({
             permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''
           }`}
         >
-          {remoteFrame ? (
+          {role === 'host' ? (
+            <div className="flex flex-col items-center justify-center p-6 text-center">
+              <video
+                ref={hostVideoRef}
+                muted
+                playsInline
+                className={`mb-5 max-h-[52vh] max-w-full rounded-xl border border-white/10 shadow-2xl ${
+                  hostSharing ? 'block' : 'hidden'
+                }`}
+              />
+              {!hostSharing ? (
+                <>
+                  <Monitor className="mx-auto mb-3 h-14 w-14 text-[#0A7AFF]" />
+                  <h3 className="text-xl font-semibold text-white">
+                    Share Your PC Screen to {device.name}
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Click below to pick a screen or window to stream live
+                  </p>
+                  {hostError && (
+                    <p className="mt-3 rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs text-rose-300">
+                      {hostError}
+                    </p>
+                  )}
+                  <button
+                    onClick={() => void startHostCapture()}
+                    className="mt-5 rounded-xl bg-[#0A7AFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.35)] transition hover:bg-[#1E88FF]"
+                  >
+                    Start Sharing PC Screen
+                  </button>
+                </>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                    Streaming PC Screen Live (~12 FPS)
+                  </span>
+                  <button
+                    onClick={() => {
+                      hostStreamRef.current?.getTracks().forEach((t) => t.stop());
+                      setHostSharing(false);
+                      onDisconnect();
+                    }}
+                    className="rounded-xl bg-rose-500/20 px-4 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/35"
+                  >
+                    Stop Sharing
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : remoteFrame ? (
             <img
               ref={imgRef}
               src={remoteFrame.dataUrl}

@@ -75,11 +75,12 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null);
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
+  const [sessionRole, setSessionRole] = useState<'viewer' | 'host'>('viewer');
   const [showSplash, setShowSplash] = useState(true);
   const { status: updateStatus, manifest: updateManifest, showBanner, checkForUpdates, dismissUpdate } = useUpdateCheck();
 
   const handleSessionAccepted = useCallback(
-    (peerId: string) => {
+    (peerId: string, role: 'viewer' | 'host') => {
       const dev: Device = pairingDevice ?? {
         id: peerId,
         name: `Remote Peer (${peerId})`,
@@ -101,6 +102,7 @@ export default function App() {
         return next;
       });
       setPairingDevice(null);
+      setSessionRole(role);
       setActiveDevice(dev);
     },
     [pairingDevice]
@@ -598,6 +600,7 @@ cargo run -p intekdesk-server --release`}
       {activeDevice && (
         <SessionOverlay
           device={activeDevice}
+          role={sessionRole}
           permissions={permissions}
           remoteFrame={remoteFrame}
           onSendControl={(payload) => sendRelayControl(activeDevice.id, payload)}

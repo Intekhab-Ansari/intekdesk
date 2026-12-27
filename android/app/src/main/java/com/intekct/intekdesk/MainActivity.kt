@@ -9,11 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -288,6 +291,7 @@ private fun IntekDeskApp() {
     var activeSessionPeer by remember { mutableStateOf<String?>(null) }
     var isHostingSession by remember { mutableStateOf(false) }
     var minimizeShareCard by remember { mutableStateOf(false) }
+    var incomingViewerFrame by remember { mutableStateOf<Bitmap?>(null) }
     var relaySender by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var incomingRequest by remember { mutableStateOf<IncomingConnectRequest?>(null) }
     val appScope = rememberCoroutineScope()
@@ -412,6 +416,18 @@ private fun IntekDeskApp() {
                                 "action" -> {
                                     svc?.performSystemAction(p.optString("action", ""))
                                 }
+                                "frame" -> {
+                                    val b64 = p.optString("jpeg", "")
+                                    if (b64.isNotEmpty()) {
+                                        val bytes = Base64.decode(b64, Base64.DEFAULT)
+                                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                        if (bmp != null) {
+                                            withContext(Dispatchers.Main) {
+                                                incomingViewerFrame = bmp
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         } catch (_: Exception) {
                         }
@@ -422,6 +438,8 @@ private fun IntekDeskApp() {
                     withContext(Dispatchers.Main) {
                         if (activeSessionPeer?.replace("-", "") == fromId.replace("-", "")) {
                             activeSessionPeer = null
+                            minimizeShareCard = false
+                            incomingViewerFrame = null
                             context.startService(
                                 Intent(context, ScreenShareService::class.java).apply {
                                     action = ScreenShareService.ACTION_STOP
@@ -842,11 +860,26 @@ private fun IntekDeskApp() {
             serverAddr = serverAddr.trim(),
             targetId = peer,
             isHosting = isHostingSession,
+            viewerBitmap = incomingViewerFrame,
+            onSendControl = { payloadJson ->
+                val sender = relaySender
+                appScope.launch(Dispatchers.IO) {
+                    sender?.invoke(
+                        JSONObject()
+                            .put("type", "RelayData")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .put("ciphertext_hex", payloadJson)
+                            .toString()
+                    )
+                }
+            },
             onMinimize = if (isHostingSession) { { minimizeShareCard = true } } else null,
             onClose = {
                 val sender = relaySender
                 activeSessionPeer = null
                 minimizeShareCard = false
+                incomingViewerFrame = null
                 context.startService(
                     Intent(context, ScreenShareService::class.java).apply {
                         action = ScreenShareService.ACTION_STOP

@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,10 +89,120 @@ fun RemoteSessionOverlay(
     serverAddr: String,
     targetId: String,
     isHosting: Boolean = false,
+    viewerBitmap: Bitmap? = null,
+    onSendControl: ((String) -> Unit)? = null,
     onMinimize: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    if (!isHosting && onSendControl != null) {
+        var viewSize by remember { mutableStateOf(IntSize(1, 1)) }
+        var dragStart by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+        var dragEnd by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NavyBg)
+        ) {
+            if (viewerBitmap != null) {
+                Image(
+                    bitmap = viewerBitmap.asImageBitmap(),
+                    contentDescription = "Remote screen",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { viewSize = it }
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val nx = (offset.x / viewSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                val ny = (offset.y / viewSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                onSendControl(
+                                    JSONObject()
+                                        .put("kind", "tap")
+                                        .put("nx", nx.toDouble())
+                                        .put("ny", ny.toDouble())
+                                        .toString()
+                                )
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    dragStart = offset.x to offset.y
+                                    dragEnd = offset.x to offset.y
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    dragEnd = change.position.x to change.position.y
+                                },
+                                onDragEnd = {
+                                    val s = dragStart
+                                    val e = dragEnd
+                                    dragStart = null
+                                    dragEnd = null
+                                    if (s != null && e != null) {
+                                        val w = viewSize.width.coerceAtLeast(1).toFloat()
+                                        val h = viewSize.height.coerceAtLeast(1).toFloat()
+                                        onSendControl(
+                                            JSONObject()
+                                                .put("kind", "swipe")
+                                                .put("nx1", (s.first / w).coerceIn(0f, 1f).toDouble())
+                                                .put("ny1", (s.second / h).coerceIn(0f, 1f).toDouble())
+                                                .put("nx2", (e.first / w).coerceIn(0f, 1f).toDouble())
+                                                .put("ny2", (e.second / h).coerceIn(0f, 1f).toDouble())
+                                                .toString()
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                )
+            } else {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(36.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Connected to $targetId", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Waiting for remote screen stream…", color = SlateText, fontSize = 12.sp)
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 36.dp, start = 12.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(PillBg)
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Emerald))
+                Text(targetId, color = Color.White, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Button(
+                    onClick = {
+                        onSendControl(JSONObject().put("kind", "action").put("action", "BACK").toString())
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f))
+                ) { Text("Back", color = Color.White, fontSize = 10.sp) }
+                Button(
+                    onClick = {
+                        onSendControl(JSONObject().put("kind", "action").put("action", "HOME").toString())
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f))
+                ) { Text("Home", color = Color.White, fontSize = 10.sp) }
+                IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "End", tint = Color(0xFFF87171), modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        return
+    }
     if (isHosting) {
         val lifecycleOwner = LocalLifecycleOwner.current
         var touchEnabled by remember { mutableStateOf(IntekDeskAccessibilityService.instance != null) }

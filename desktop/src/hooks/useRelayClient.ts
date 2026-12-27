@@ -27,7 +27,7 @@ export const DEFAULT_RELAY_WS_URL = 'ws://127.0.0.1:21117';
 export function useRelayClient(
   myDeviceId: string,
   myFingerprint: string,
-  onAccepted: (peerId: string) => void,
+  onAccepted: (peerId: string, role: 'viewer' | 'host') => void,
   onRemoteEnd: (peerId: string) => void
 ) {
   const [relayUrl, setRelayUrl] = useState<string>(() => {
@@ -96,7 +96,7 @@ export function useRelayClient(
             } else if (msg.type === 'ConnectResponse') {
               if (msg.accepted) {
                 setOutgoingState(null);
-                onAcceptedRef.current(String(msg.from_id || ''));
+                onAcceptedRef.current(String(msg.from_id || ''), 'viewer');
               } else {
                 setOutgoingState({
                   targetId: String(msg.from_id || ''),
@@ -214,7 +214,7 @@ export function useRelayClient(
       const callerId = incomingRequest.from_id;
       setIncomingRequest(null);
       if (accepted) {
-        onAcceptedRef.current(callerId);
+        onAcceptedRef.current(callerId, 'host');
       }
     },
     [incomingRequest, myDeviceId, sendJson]
