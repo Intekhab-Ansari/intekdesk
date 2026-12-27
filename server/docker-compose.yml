@@ -7,5 +7,7 @@ services:
     restart: unless-stopped
     environment:
       - INTEKDESK_BIND=0.0.0.0:21116
+      - INTEKDESK_WS_BIND=0.0.0.0:21117
     ports:
       - "21116:21116"
+      - "21117:21117"

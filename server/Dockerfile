@@ -9,5 +9,5 @@ FROM debian:bookworm-slim
 RUN useradd --system --create-home intekdesk
 COPY --from=builder /app/target/release/intekdesk-server /usr/local/bin/intekdesk-server
 USER intekdesk
-EXPOSE 21116
+EXPOSE 21116 21117
 CMD ["intekdesk-server"]
