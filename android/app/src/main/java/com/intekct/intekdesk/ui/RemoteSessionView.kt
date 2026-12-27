@@ -45,7 +45,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -86,9 +90,19 @@ fun RemoteSessionOverlay(
     isHosting: Boolean = false,
     onClose: () -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     if (isHosting) {
-        val touchEnabled = IntekDeskAccessibilityService.instance != null
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var touchEnabled by remember { mutableStateOf(IntekDeskAccessibilityService.instance != null) }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    touchEnabled = IntekDeskAccessibilityService.instance != null
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
