@@ -12,7 +12,8 @@ $desktopDir = Join-Path $root "desktop"
 if (Test-Path $serverExe) {
     if (-not (Get-Process -Name "intekdesk-server" -ErrorAction SilentlyContinue)) {
         $env:INTEKDESK_BIND = "0.0.0.0:21116"
-        Start-Process -FilePath $serverExe -WindowStyle Minimized
+        $env:INTEKDESK_WS_BIND = "0.0.0.0:21117"
+        Start-Process -FilePath $serverExe -WindowStyle Hidden
         Start-Sleep -Milliseconds 600
     }
 }
@@ -20,7 +21,7 @@ if (Test-Path $serverExe) {
 if (Test-Path $hostExe) {
     if (-not (Get-Process -Name "intekdesk-host" -ErrorAction SilentlyContinue)) {
         $env:INTEKDESK_SERVER = "127.0.0.1:21116"
-        Start-Process -FilePath $hostExe -ArgumentList "--allow-input" -WindowStyle Minimized
+        Start-Process -FilePath $hostExe -ArgumentList "--allow-input" -WindowStyle Hidden
     }
 }
 
