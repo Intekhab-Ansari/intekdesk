@@ -153,6 +153,12 @@ export default function App() {
     );
   }, []);
 
+  const handleIdAssigned = useCallback((assignedId: string) => {
+    setMyDeviceId(assignedId);
+    localStorage.setItem('intekdesk_my_id', assignedId);
+    localStorage.setItem('intekdesk_id_migrated_v2', '1');
+  }, []);
+
   const {
     relayUrl,
     relayStatus,
@@ -165,7 +171,13 @@ export default function App() {
     sendSessionEnd,
     sendRelayControl,
     clearOutgoingState,
-  } = useRelayClient(myDeviceId, myFingerprint, handleSessionAccepted, handleRemoteSessionEnd);
+  } = useRelayClient(
+    myDeviceId,
+    myFingerprint,
+    handleSessionAccepted,
+    handleRemoteSessionEnd,
+    handleIdAssigned
+  );
 
   const [relayInput, setRelayInput] = useState(relayUrl);
 

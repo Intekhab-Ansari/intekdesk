@@ -62,6 +62,10 @@ pub enum SignalMessage {
         online: bool,
         endpoint: Option<String>,
     },
+    IdConflict {
+        requested_id: String,
+        assigned_id: String,
+    },
     Error {
         message: String,
     },
@@ -69,6 +73,7 @@ pub enum SignalMessage {
 
 pub struct PeerEntry {
     pub addr: SocketAddr,
+    pub pubkey_hex: String,
     pub tx: mpsc::UnboundedSender<String>,
 }
 
@@ -123,14 +128,56 @@ pub async fn handle_signal_line(
     };
 
     match msg {
-        SignalMessage::Register { ref device_id, .. } => {
-            let key = normalize_id(device_id);
-            info!("Registered peer {device_id} (key={key}) from {addr}");
+        SignalMessage::Register {
+            ref device_id,
+            ref pubkey_hex,
+        } => {
+            let mut key = normalize_id(device_id);
+            let mut final_id = device_id.clone();
+
+            let collision = {
+                let peers = registry.read().await;
+                peers
+                    .get(&key)
+                    .map(|p| !p.tx.is_closed() && p.pubkey_hex != *pubkey_hex)
+                    .unwrap_or(false)
+            };
+
+            if collision {
+                let peers = registry.read().await;
+                let mut seed = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos() as u64)
+                    .unwrap_or(123456789);
+                loop {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    let a = 100 + ((seed >> 16) % 900);
+                    let b = 100 + ((seed >> 28) % 900);
+                    let c = 100 + ((seed >> 40) % 900);
+                    let candidate = format!("{a}-{b}-{c}");
+                    let cand_key = normalize_id(&candidate);
+                    if !peers.contains_key(&cand_key) {
+                        final_id = candidate;
+                        key = cand_key;
+                        break;
+                    }
+                }
+                let notice = serde_json::to_string(&SignalMessage::IdConflict {
+                    requested_id: device_id.clone(),
+                    assigned_id: final_id.clone(),
+                })?;
+                let _ = tx.send(notice);
+                info!("ID collision for {device_id}; assigned unique {final_id} to {addr}");
+            } else {
+                info!("Registered peer {final_id} (key={key}) from {addr}");
+            }
+
             *registered_id = Some(key.clone());
             registry.write().await.insert(
                 key,
                 PeerEntry {
                     addr,
+                    pubkey_hex: pubkey_hex.clone(),
                     tx: tx.clone(),
                 },
             );
@@ -318,6 +365,48 @@ mod tests {
             SignalMessage::ConnectResponse { accepted, reason, .. } => {
                 assert!(!accepted);
                 assert!(reason.unwrap().contains("own Device ID"));
+            }
+            other => panic!("unexpected reply: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_register_collision_assigns_unique_id() {
+        let reg = new_registry();
+        let (tx1, _rx1) = mpsc::unbounded_channel();
+        let (tx2, mut rx2) = mpsc::unbounded_channel();
+        let mut reg_id1 = None;
+        let mut reg_id2 = None;
+        let addr1: SocketAddr = "127.0.0.1:50010".parse().unwrap();
+        let addr2: SocketAddr = "127.0.0.1:50011".parse().unwrap();
+
+        let r1 = serde_json::to_string(&SignalMessage::Register {
+            device_id: "482-917-034".into(),
+            pubkey_hex: "aaaa1111".into(),
+        })
+        .unwrap();
+        handle_signal_line(&r1, addr1, &reg, &tx1, &mut reg_id1)
+            .await
+            .unwrap();
+
+        let r2 = serde_json::to_string(&SignalMessage::Register {
+            device_id: "482-917-034".into(),
+            pubkey_hex: "bbbb2222".into(),
+        })
+        .unwrap();
+        handle_signal_line(&r2, addr2, &reg, &tx2, &mut reg_id2)
+            .await
+            .unwrap();
+
+        let reply = rx2.recv().await.unwrap();
+        let parsed: SignalMessage = serde_json::from_str(&reply).unwrap();
+        match parsed {
+            SignalMessage::IdConflict {
+                requested_id,
+                assigned_id,
+            } => {
+                assert_eq!(requested_id, "482-917-034");
+                assert_ne!(assigned_id, "482-917-034");
             }
             other => panic!("unexpected reply: {other:?}"),
         }

@@ -28,7 +28,8 @@ export function useRelayClient(
   myDeviceId: string,
   myFingerprint: string,
   onAccepted: (peerId: string, role: 'viewer' | 'host') => void,
-  onRemoteEnd: (peerId: string) => void
+  onRemoteEnd: (peerId: string) => void,
+  onIdAssigned?: (newId: string) => void
 ) {
   const [relayUrl, setRelayUrl] = useState<string>(() => {
     return localStorage.getItem(RELAY_WS_STORAGE_KEY) || DEFAULT_RELAY_WS_URL;
@@ -46,8 +47,10 @@ export function useRelayClient(
   const wsRef = useRef<WebSocket | null>(null);
   const onAcceptedRef = useRef(onAccepted);
   const onRemoteEndRef = useRef(onRemoteEnd);
+  const onIdAssignedRef = useRef(onIdAssigned);
   onAcceptedRef.current = onAccepted;
   onRemoteEndRef.current = onRemoteEnd;
+  onIdAssignedRef.current = onIdAssigned;
 
   const sendJson = useCallback((payload: Record<string, unknown>) => {
     const ws = wsRef.current;
@@ -129,6 +132,8 @@ export function useRelayClient(
                   // Ignore non-JSON or encrypted relay payloads
                 }
               }
+            } else if (msg.type === 'IdConflict' && typeof msg.assigned_id === 'string') {
+              onIdAssignedRef.current?.(msg.assigned_id);
             } else if (msg.type === 'SessionEnd') {
               setRemoteFrame(null);
               onRemoteEndRef.current(String(msg.from_id || ''));

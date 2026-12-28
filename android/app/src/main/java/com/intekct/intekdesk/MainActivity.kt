@@ -284,6 +284,11 @@ private fun IntekDeskApp() {
     var serverAddr by remember {
         mutableStateOf(prefs.getString("server_addr", null) ?: "127.0.0.1:21116")
     }
+    val devicePubKey = remember {
+        prefs.getString("device_pubkey", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also {
+            prefs.edit().putString("device_pubkey", it).apply()
+        }
+    }
     var targetId by remember { mutableStateOf("") }
     var statusText by remember { mutableStateOf("Connecting to relay…") }
     var statusColor by remember { mutableStateOf(IntekSlate) }
@@ -433,6 +438,15 @@ private fun IntekDeskApp() {
                         }
                     }
                 }
+                "IdConflict" -> {
+                    val assigned = obj.optString("assigned_id", "")
+                    if (assigned.isNotEmpty()) {
+                        prefs.edit().putString("device_id", assigned).apply()
+                        withContext(Dispatchers.Main) {
+                            myDeviceId = assigned
+                        }
+                    }
+                }
                 "SessionEnd" -> {
                     val fromId = obj.optString("from_id")
                     withContext(Dispatchers.Main) {
@@ -471,7 +485,7 @@ private fun IntekDeskApp() {
                                 JSONObject()
                                     .put("type", "Register")
                                     .put("device_id", myDeviceId)
-                                    .put("pubkey_hex", "android_client")
+                                    .put("pubkey_hex", devicePubKey)
                                     .toString()
                             )
                             appScope.launch(Dispatchers.Main) {
@@ -530,7 +544,7 @@ private fun IntekDeskApp() {
                             val reg = JSONObject()
                                 .put("type", "Register")
                                 .put("device_id", myDeviceId)
-                                .put("pubkey_hex", "android_client")
+                                .put("pubkey_hex", devicePubKey)
                             writer.println(reg.toString())
 
                             withContext(Dispatchers.Main) {
