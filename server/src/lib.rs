@@ -66,6 +66,8 @@ pub enum SignalMessage {
         requested_id: String,
         assigned_id: String,
     },
+    Ping,
+    Pong,
     Error {
         message: String,
     },
@@ -241,6 +243,9 @@ pub async fn handle_signal_line(
             if let Some(peer) = registry.read().await.get(&key) {
                 let _ = peer.tx.send(line.to_string());
             }
+        }
+        SignalMessage::Ping => {
+            let _ = tx.send(serde_json::to_string(&SignalMessage::Pong)?);
         }
         _ => {}
     }

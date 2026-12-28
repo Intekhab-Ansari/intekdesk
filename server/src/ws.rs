@@ -227,6 +227,8 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
     let (pong_tx, mut pong_rx) = mpsc::unbounded_channel::<Vec<u8>>();
 
     let writer_task = tokio::spawn(async move {
+        let mut ping_interval = tokio::time::interval(std::time::Duration::from_secs(25));
+        ping_interval.tick().await;
         loop {
             tokio::select! {
                 Some(msg) = rx.recv() => {
@@ -237,6 +239,12 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
                 }
                 Some(ping_payload) = pong_rx.recv() => {
                     let frame = encode_ws_frame(0xA, &ping_payload);
+                    if writer.write_all(&frame).await.is_err() {
+                        break;
+                    }
+                }
+                _ = ping_interval.tick() => {
+                    let frame = encode_ws_frame(0x9, b"hb");
                     if writer.write_all(&frame).await.is_err() {
                         break;
                     }

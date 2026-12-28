@@ -37,8 +37,9 @@ export function useRelayClient(
     const isOldLocal =
       !saved ||
       saved === 'ws://127.0.0.1:21117' ||
-      saved.startsWith('ws://192.168.');
-    if (saved && (migrated || !isOldLocal)) {
+      saved.startsWith('ws://192.168.') ||
+      saved.includes('intekhab-relay.onrender.com');
+    if (saved && (migrated || !isOldLocal) && !saved.includes('intekhab-relay.onrender.com')) {
       return saved;
     }
     localStorage.setItem(RELAY_WS_STORAGE_KEY, DEFAULT_RELAY_WS_URL);
@@ -75,6 +76,8 @@ export function useRelayClient(
   useEffect(() => {
     let cancelled = false;
     let reconnectTimer: number | null = null;
+    let heartbeatTimer: number | null = null;
+    let lastActivityAt = Date.now();
 
     const connect = () => {
       if (cancelled) return;
@@ -88,6 +91,7 @@ export function useRelayClient(
             ws.close();
             return;
           }
+          lastActivityAt = Date.now();
           setRelayStatus('connected');
           ws.send(
             JSON.stringify({
@@ -96,11 +100,26 @@ export function useRelayClient(
               pubkey_hex: myFingerprint.replace(/[^0-9A-Fa-f]/g, ''),
             })
           );
+          if (heartbeatTimer !== null) {
+            window.clearInterval(heartbeatTimer);
+          }
+          heartbeatTimer = window.setInterval(() => {
+            if (ws.readyState !== WebSocket.OPEN) return;
+            if (Date.now() - lastActivityAt > 55000) {
+              ws.close();
+              return;
+            }
+            ws.send(JSON.stringify({ type: 'Ping' }));
+          }, 20000);
         };
 
         ws.onmessage = (event) => {
+          lastActivityAt = Date.now();
           try {
             const msg = JSON.parse(String(event.data));
+            if (msg.type === 'Pong') {
+              return;
+            }
             if (msg.type === 'ConnectRequest') {
               setIncomingRequest({
                 from_id: String(msg.from_id || ''),
@@ -155,6 +174,10 @@ export function useRelayClient(
         };
 
         ws.onclose = () => {
+          if (heartbeatTimer !== null) {
+            window.clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+          }
           if (wsRef.current === ws) {
             wsRef.current = null;
           }
@@ -179,6 +202,9 @@ export function useRelayClient(
       cancelled = true;
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
+      }
+      if (heartbeatTimer !== null) {
+        window.clearInterval(heartbeatTimer);
       }
       wsRef.current?.close();
       wsRef.current = null;
