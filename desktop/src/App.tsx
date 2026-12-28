@@ -398,8 +398,8 @@ export default function App() {
               {relayStatus === 'connected'
                 ? 'Relay Connected · Zero-Knowledge E2EE'
                 : relayStatus === 'connecting'
-                ? 'Connecting to Relay…'
-                : 'Relay Offline (Start intekdesk-server)'}
+                ? `Connecting to Relay (${relayUrl})…`
+                : `Relay Offline (${relayUrl})`}
             </span>
             <span className="hidden text-slate-600 sm:inline">|</span>
             <span className="hidden font-mono text-slate-400 sm:inline">Noise_XX_25519</span>
