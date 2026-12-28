@@ -9,7 +9,7 @@
     "Fast OkHttp HTTP/2 + PackageInstaller in-app updater with plain-English error messages."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/intekdesk-windows-x64.zip",
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/IntekDesk_0.2.14_x64-setup.exe",
     "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.14",
     "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/intekdesk-host-linux-x64",
     "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/intekdesk-android.apk",

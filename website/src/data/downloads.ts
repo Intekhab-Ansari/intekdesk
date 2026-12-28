@@ -18,7 +18,7 @@ export interface PlatformDownload {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.2.2';
+export const APP_VERSION = 'v0.2.14';
 export const GITHUB_RELEASES_URL = 'https://github.com/Intekhab-Ansari/intekdesk/releases';
 
 /**
@@ -33,16 +33,16 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
     primary: {
       label: 'Download for Windows',
       arch: 'x64',
-      format: '.zip (Host + Server)',
-      size: '~3 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-windows-x64.zip',
+      format: '.exe Installer',
+      size: '~2 MB',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/IntekDesk_0.2.14_x64-setup.exe',
     },
     secondary: {
       label: 'MSI Enterprise',
       arch: 'x64',
       format: '.msi',
-      size: '~15 MB',
-      href: '#download-windows-msi',
+      size: '~3 MB',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/IntekDesk_0.2.14_x64_en-US.msi',
     },
     highlights: ['60–120 FPS capture', 'Privacy Curtain blackout', 'Virtual gamepad ready'],
   },
@@ -77,7 +77,7 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       arch: 'x86_64',
       format: 'Binary',
       size: '~2 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-host-linux-x64',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/intekdesk-host-linux-x64',
     },
     secondary: {
       label: 'Debian / Ubuntu',
@@ -97,8 +97,8 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       label: 'Download APK',
       arch: 'arm64 + armv7',
       format: '.apk',
-      size: '~53 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.2/intekdesk-android.apk',
+      size: '~18 MB',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/intekdesk-android.apk',
     },
     secondary: {
       label: 'ADB Turbo Bridge',

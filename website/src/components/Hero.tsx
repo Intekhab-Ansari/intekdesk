@@ -38,7 +38,7 @@ export function Hero() {
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a
-              href="#downloads"
+              href={detected.primary.href}
               className="inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-royal px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.28)] transition hover:-translate-y-0.5 hover:bg-royalHover sm:w-auto"
             >
               {detected.primary.label}
