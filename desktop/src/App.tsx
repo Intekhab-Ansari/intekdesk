@@ -432,10 +432,13 @@ export default function App() {
               <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#0A7AFF]/70" />
               <input
                 value={remoteId}
-                onChange={(e) => setRemoteId(e.target.value)}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
+                  setRemoteId(digits.replace(/(\d{3})(?=\d)/g, '$1 '));
+                }}
                 onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
-                placeholder="Enter Remote ID (e.g. 814-209-663)"
-                className="w-64 rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-72"
+                placeholder="Enter Remote ID (e.g. 814 209 663)"
+                className="w-64 rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-wider text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-72"
               />
             </div>
             <button

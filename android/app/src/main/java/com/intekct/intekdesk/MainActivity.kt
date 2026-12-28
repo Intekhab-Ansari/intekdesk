@@ -1272,9 +1272,12 @@ private fun DevicesTab(
 
             OutlinedTextField(
                 value = targetId,
-                onValueChange = onTargetChange,
+                onValueChange = { raw ->
+                    val digits = raw.filter { it.isDigit() }.take(9)
+                    onTargetChange(digits.chunked(3).joinToString(" "))
+                },
                 label = { Text("Remote Device ID") },
-                placeholder = { Text("e.g. 390-553-704") },
+                placeholder = { Text("e.g. 390 553 704") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(

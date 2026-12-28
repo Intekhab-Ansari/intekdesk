@@ -17,7 +17,7 @@ export function PairingModal({
 }: PairingModalProps) {
   if (!device) return null;
 
-  const sasCode = device.id.replace(/-/g, '').slice(0, 6);
+  const sasCode = device.id.replace(/[-\s]/g, '').slice(0, 6);
   const isWaiting = outgoingState?.status === 'waiting';
   const isRejected = outgoingState?.status === 'rejected';
 
