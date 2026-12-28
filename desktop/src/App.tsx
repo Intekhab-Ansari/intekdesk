@@ -396,7 +396,7 @@ export default function App() {
             />
             <span className="font-medium text-slate-200">
               {relayStatus === 'connected'
-                ? 'Relay Connected · Zero-Knowledge E2EE'
+                ? `Relay Connected (${relayUrl}) · E2EE`
                 : relayStatus === 'connecting'
                 ? `Connecting to Relay (${relayUrl})…`
                 : `Relay Offline (${relayUrl})`}

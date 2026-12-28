@@ -1,18 +1,18 @@
 {
-  "version": "0.2.18",
+  "version": "0.2.19",
   "releaseDate": "2026-12-28",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.18",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.19",
   "notes": [
-    "IntekDesk v0.2.18 — Auto-migrates old 127.0.0.1 & 192.168.x.x relay settings to wss://intekdesk-relay.onrender.com.",
-    "Explicit WebView2 CSP allowlist for wss://intekdesk-relay.onrender.com in Windows Desktop app.",
-    "Shows active relay endpoint in status bar for instant diagnostics."
+    "IntekDesk v0.2.19 — Auto-formats Remote Device ID input with spaces every 3 digits (e.g. 314 606 426).",
+    "Displays active relay endpoint (wss://intekdesk-relay.onrender.com) directly in the top status bar.",
+    "Auto-migrates old 127.0.0.1 and 192.168.x.x relay settings to cloud relay."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.18/IntekDesk_0.2.18_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.18",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.18/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.18/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.18"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.19/IntekDesk_0.2.19_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.19",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.19/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.19/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.19"
   }
 }
