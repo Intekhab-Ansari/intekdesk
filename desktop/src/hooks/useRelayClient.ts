@@ -33,12 +33,16 @@ export function useRelayClient(
 ) {
   const [relayUrl, setRelayUrl] = useState<string>(() => {
     const saved = localStorage.getItem(RELAY_WS_STORAGE_KEY);
-    const migrated = localStorage.getItem('intekdesk_relay_migrated_v1');
-    if (saved && (migrated || saved !== 'ws://127.0.0.1:21117')) {
+    const migrated = localStorage.getItem('intekdesk_relay_migrated_v2');
+    const isOldLocal =
+      !saved ||
+      saved === 'ws://127.0.0.1:21117' ||
+      saved.startsWith('ws://192.168.');
+    if (saved && (migrated || !isOldLocal)) {
       return saved;
     }
     localStorage.setItem(RELAY_WS_STORAGE_KEY, DEFAULT_RELAY_WS_URL);
-    localStorage.setItem('intekdesk_relay_migrated_v1', '1');
+    localStorage.setItem('intekdesk_relay_migrated_v2', '1');
     return DEFAULT_RELAY_WS_URL;
   });
   const [relayStatus, setRelayStatus] = useState<RelayStatus>('connecting');
