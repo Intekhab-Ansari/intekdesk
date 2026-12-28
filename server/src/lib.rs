@@ -157,7 +157,18 @@ pub async fn handle_signal_line(
             ref to_id,
             ..
         } => {
+            let from_key = normalize_id(from_id);
             let key = normalize_id(to_id);
+            if from_key == key {
+                let resp = SignalMessage::ConnectResponse {
+                    from_id: to_id.clone(),
+                    to_id: from_id.clone(),
+                    accepted: false,
+                    reason: Some("Cannot connect to your own Device ID".to_string()),
+                };
+                let _ = tx.send(serde_json::to_string(&resp)?);
+                return Ok(());
+            }
             let target_tx = registry.read().await.get(&key).map(|p| p.tx.clone());
             let delivered = match target_tx {
                 Some(peer_tx) => peer_tx.send(line.to_string()).is_ok(),
@@ -277,6 +288,36 @@ mod tests {
             SignalMessage::ConnectResponse { accepted, reason, .. } => {
                 assert!(!accepted);
                 assert!(reason.unwrap().contains("offline"));
+            }
+            other => panic!("unexpected reply: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_connect_request_to_self_is_rejected() {
+        let reg = new_registry();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut reg_id = None;
+        let addr: SocketAddr = "127.0.0.1:50001".parse().unwrap();
+
+        let req = serde_json::to_string(&SignalMessage::ConnectRequest {
+            from_id: "123-456-789".into(),
+            to_id: "123456789".into(),
+            from_name: "PC".into(),
+            sas_code: "123456".into(),
+        })
+        .unwrap();
+
+        handle_signal_line(&req, addr, &reg, &tx, &mut reg_id)
+            .await
+            .unwrap();
+
+        let reply = rx.recv().await.unwrap();
+        let parsed: SignalMessage = serde_json::from_str(&reply).unwrap();
+        match parsed {
+            SignalMessage::ConnectResponse { accepted, reason, .. } => {
+                assert!(!accepted);
+                assert!(reason.unwrap().contains("own Device ID"));
             }
             other => panic!("unexpected reply: {other:?}"),
         }

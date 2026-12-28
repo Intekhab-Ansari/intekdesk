@@ -41,6 +41,31 @@ function formatDeviceId(raw: string): string {
   return raw;
 }
 
+function createUniqueDeviceId(): string {
+  const buf = new Uint32Array(3);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(buf);
+  } else {
+    buf[0] = Math.floor(Math.random() * 900) + 100;
+    buf[1] = Math.floor(Math.random() * 900) + 100;
+    buf[2] = Math.floor(Math.random() * 900) + 100;
+  }
+  const seg = (n: number) => String(100 + (n % 900));
+  return `${seg(buf[0])}-${seg(buf[1])}-${seg(buf[2])}`;
+}
+
+function createUniqueFingerprint(): string {
+  const buf = new Uint16Array(4);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(buf);
+  } else {
+    for (let i = 0; i < 4; i++) buf[i] = Math.floor(Math.random() * 0xffff);
+  }
+  return Array.from(buf)
+    .map((v) => v.toString(16).toUpperCase().padStart(4, '0'))
+    .join(' · ');
+}
+
 function PlatformIcon({ platform }: { platform: Platform }) {
   switch (platform) {
     case 'android':
@@ -56,10 +81,24 @@ function PlatformIcon({ platform }: { platform: Platform }) {
 
 export default function App() {
   const [myDeviceId, setMyDeviceId] = useState<string>(() => {
-    return localStorage.getItem('intekdesk_my_id') || MY_DEVICE_ID;
+    const existing = localStorage.getItem('intekdesk_my_id');
+    const migrated = localStorage.getItem('intekdesk_id_migrated_v2');
+    if (existing && (migrated || existing !== MY_DEVICE_ID)) {
+      return existing;
+    }
+    const fresh = createUniqueDeviceId();
+    localStorage.setItem('intekdesk_my_id', fresh);
+    localStorage.setItem('intekdesk_id_migrated_v2', '1');
+    return fresh;
   });
   const [myFingerprint, setMyFingerprint] = useState<string>(() => {
-    return localStorage.getItem('intekdesk_my_fp') || MY_FINGERPRINT;
+    const existing = localStorage.getItem('intekdesk_my_fp');
+    if (existing && existing !== MY_FINGERPRINT) {
+      return existing;
+    }
+    const fresh = createUniqueFingerprint();
+    localStorage.setItem('intekdesk_my_fp', fresh);
+    return fresh;
   });
   const [devices, setDevices] = useState<Device[]>(() => {
     try {
@@ -158,18 +197,13 @@ export default function App() {
   };
 
   const handleRotateId = () => {
-    const part = () => String(Math.floor(100 + Math.random() * 900));
-    const nextId = `${part()}-${part()}-${part()}`;
-    const hexBlock = () =>
-      Math.floor(Math.random() * 0xffff)
-        .toString(16)
-        .toUpperCase()
-        .padStart(4, '0');
-    const nextFp = `${hexBlock()} · ${hexBlock()} · ${hexBlock()} · ${hexBlock()}`;
+    const nextId = createUniqueDeviceId();
+    const nextFp = createUniqueFingerprint();
     setMyDeviceId(nextId);
     setMyFingerprint(nextFp);
     localStorage.setItem('intekdesk_my_id', nextId);
     localStorage.setItem('intekdesk_my_fp', nextFp);
+    localStorage.setItem('intekdesk_id_migrated_v2', '1');
   };
 
   const handleTogglePermission = (key: keyof SessionPermissions) => {
