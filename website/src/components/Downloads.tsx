@@ -51,11 +51,9 @@ export function Downloads() {
               {release?.releaseDate ? ` · ${release.releaseDate}` : ''}.
             </p>
           </div>
-          <p className="font-mono text-xs text-slate-500">
-            Update URLs in{' '}
-            <code className="rounded bg-slate-200/70 px-1.5 py-0.5 text-ink">
-              website/src/data/downloads.ts
-            </code>
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 font-mono text-xs text-slate-600 shadow-sm">
+            <ShieldCheck className="h-3.5 w-3.5 text-royal" />
+            SHA-256 Verified Releases
           </p>
         </div>
 
