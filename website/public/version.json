@@ -1,18 +1,18 @@
 {
-  "version": "0.2.14",
-  "releaseDate": "2026-12-27",
+  "version": "0.2.15",
+  "releaseDate": "2026-12-28",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.14",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.15",
   "notes": [
-    "IntekDesk v0.2.14 — Phone-to-Phone AND Phone-to-PC live screen viewing and touch control.",
-    "Desktop host mode: click Accept on incoming phone requests to stream your PC screen live.",
+    "IntekDesk v0.2.15 — Windows NSIS setup.exe now uses the official IntekDesk app icon.",
+    "Phone-to-Phone and Phone-to-PC live screen viewing and touch control.",
     "Fast OkHttp HTTP/2 + PackageInstaller in-app updater with plain-English error messages."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/IntekDesk_0.2.14_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.14",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.14/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.14"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.15/IntekDesk_0.2.15_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.15",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.15/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.15/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.15"
   }
 }
