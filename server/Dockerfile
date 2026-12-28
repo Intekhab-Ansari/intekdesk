@@ -1,9 +1,10 @@
-FROM rust:1.83-slim AS builder
+FROM rust:1-slim AS builder
 WORKDIR /app
-COPY Cargo.toml ./
+COPY Cargo.toml Cargo.lock ./
 COPY core ./core
 COPY server ./server
-RUN cargo build --release -p intekdesk-server
+COPY host ./host
+RUN cargo build --release --locked -p intekdesk-server
 
 FROM debian:bookworm-slim
 RUN useradd --system --create-home intekdesk
