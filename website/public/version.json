@@ -1,18 +1,18 @@
 {
-  "version": "0.2.15",
+  "version": "0.2.16",
   "releaseDate": "2026-12-28",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.15",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.16",
   "notes": [
-    "IntekDesk v0.2.15 — Windows NSIS setup.exe now uses the official IntekDesk app icon.",
-    "Phone-to-Phone and Phone-to-PC live screen viewing and touch control.",
-    "Fast OkHttp HTTP/2 + PackageInstaller in-app updater with plain-English error messages."
+    "IntekDesk v0.2.16 — Unique cryptographic Device ID per Desktop install (migrates away from 482-917-034 automatically).",
+    "Relay server self-connection guard + IntekDesk app icon on Windows setup.exe.",
+    "Phone-to-Phone and Phone-to-PC live screen viewing and touch control."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.15/IntekDesk_0.2.15_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.15",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.15/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.15/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.15"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.16/IntekDesk_0.2.16_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.16",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.16/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.16/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.16"
   }
 }
