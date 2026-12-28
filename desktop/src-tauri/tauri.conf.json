@@ -35,6 +35,11 @@
       "icons/icon.png"
     ],
     "shortDescription": "End-to-end encrypted cross-platform remote control with no time limits.",
-    "publisher": "Intek CT Technologies"
+    "publisher": "Intek CT Technologies",
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
+    }
   }
 }
