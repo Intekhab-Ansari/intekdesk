@@ -22,7 +22,7 @@ export interface RemoteFrame {
 }
 
 export const RELAY_WS_STORAGE_KEY = 'intekdesk_relay_ws';
-export const DEFAULT_RELAY_WS_URL = 'ws://127.0.0.1:21117';
+export const DEFAULT_RELAY_WS_URL = 'wss://intekdesk-relay.onrender.com';
 
 export function useRelayClient(
   myDeviceId: string,
@@ -32,7 +32,14 @@ export function useRelayClient(
   onIdAssigned?: (newId: string) => void
 ) {
   const [relayUrl, setRelayUrl] = useState<string>(() => {
-    return localStorage.getItem(RELAY_WS_STORAGE_KEY) || DEFAULT_RELAY_WS_URL;
+    const saved = localStorage.getItem(RELAY_WS_STORAGE_KEY);
+    const migrated = localStorage.getItem('intekdesk_relay_migrated_v1');
+    if (saved && (migrated || saved !== 'ws://127.0.0.1:21117')) {
+      return saved;
+    }
+    localStorage.setItem(RELAY_WS_STORAGE_KEY, DEFAULT_RELAY_WS_URL);
+    localStorage.setItem('intekdesk_relay_migrated_v1', '1');
+    return DEFAULT_RELAY_WS_URL;
   });
   const [relayStatus, setRelayStatus] = useState<RelayStatus>('connecting');
   const [incomingRequest, setIncomingRequest] = useState<IncomingConnectRequest | null>(null);

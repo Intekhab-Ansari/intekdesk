@@ -282,7 +282,16 @@ private fun IntekDeskApp() {
         )
     }
     var serverAddr by remember {
-        mutableStateOf(prefs.getString("server_addr", null) ?: "127.0.0.1:21116")
+        val saved = prefs.getString("server_addr", null)
+        val migrated = prefs.getBoolean("relay_migrated_v1", false)
+        val initial = if (saved != null && (migrated || saved != "127.0.0.1:21116")) {
+            saved
+        } else {
+            "wss://intekdesk-relay.onrender.com".also {
+                prefs.edit().putString("server_addr", it).putBoolean("relay_migrated_v1", true).apply()
+            }
+        }
+        mutableStateOf(initial)
     }
     val devicePubKey = remember {
         prefs.getString("device_pubkey", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also {
