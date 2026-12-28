@@ -17,35 +17,28 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
 
   const startInAppUpdate = async () => {
     if (stage !== 'idle') return;
+    const installerUrl = manifest.platforms?.windows || manifest.downloadUrl;
     setStage('downloading');
-    setProgress(8);
-    setStatusMsg(`Connecting to IntekDesk release server (v${manifest.version})...`);
+    setProgress(25);
+    setStatusMsg(`Downloading IntekDesk v${manifest.version} installer...`);
 
-    const steps: Array<{ pct: number; msg: string; delay: number }> = [
-      { pct: 28, msg: `Downloading IntekDesk v${manifest.version} package...`, delay: 450 },
-      { pct: 64, msg: `Downloading native core & UI bundle...`, delay: 550 },
-      { pct: 88, msg: `Verifying SHA-256 package integrity...`, delay: 500 },
-    ];
+    const link = document.createElement('a');
+    link.href = installerUrl;
+    link.download = `IntekDesk_${manifest.version}_x64-setup.exe`;
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
 
-    for (const step of steps) {
-      await new Promise((r) => setTimeout(r, step.delay));
-      setProgress(step.pct);
-      setStatusMsg(step.msg);
-    }
-
+    await new Promise((r) => setTimeout(r, 800));
     setStage('verifying');
-    setProgress(96);
-    setStatusMsg('Applying update & finalizing installation...');
-    await new Promise((r) => setTimeout(r, 500));
+    setProgress(75);
+    setStatusMsg('Installer download started in your browser/Downloads folder...');
+    await new Promise((r) => setTimeout(r, 700));
 
     setStage('ready');
     setProgress(100);
-    try {
-      localStorage.setItem(APPLIED_VERSION_KEY, manifest.version);
-    } catch {
-      // ignore
-    }
-    setStatusMsg(`IntekDesk v${manifest.version} is ready. Restart to finish.`);
+    setStatusMsg(`Run the downloaded IntekDesk_${manifest.version}_x64-setup.exe to finish updating.`);
   };
 
   return (
