@@ -1,16 +1,16 @@
 {
-  "version": "0.2.36",
+  "version": "0.2.37",
   "releaseDate": "2026-12-29",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.36",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.37",
   "notes": [
-    "IntekDesk v0.2.36 — Android & Desktop UI upgrade with colourful IntekDesk/IntekCT cards, editable Device Name, and easy everyday labels."
+    "IntekDesk v0.2.37 — Adds live AnyDesk-style session duration timer (and start time) plus Fit / Fill full-screen toggle."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.36/IntekDesk_0.2.36_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.36",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.36/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.36/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.36"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.37/IntekDesk_0.2.37_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.37",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.37/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.37/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.37"
   }
 }

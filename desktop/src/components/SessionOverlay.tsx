@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Clock,
   EyeOff,
   Gamepad2,
   Home,
@@ -11,6 +12,7 @@ import {
   Monitor,
   MousePointer2,
   PhoneOff,
+  Scan,
   Shield,
   SlidersHorizontal,
   Volume2,
@@ -41,6 +43,11 @@ export function SessionOverlay({
   const [showDrawer, setShowDrawer] = useState(false);
   const [showKeyMapper, setShowKeyMapper] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [startedAtLabel] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  );
   const [hostSharing, setHostSharing] = useState(false);
   const [hostMode, setHostMode] = useState<'native' | 'browser' | null>(null);
   const [hostError, setHostError] = useState<string | null>(null);
@@ -218,6 +225,21 @@ export function SessionOverlay({
   }, []);
 
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const formatDuration = (totalSec: number) => {
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+  };
+
+  useEffect(() => {
     if (role !== 'viewer' || !permissions.controlInput) return;
     const isEditable = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
@@ -259,6 +281,11 @@ export function SessionOverlay({
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
+    if (fitMode === 'fill') {
+      const nx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      const ny = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+      return { nx, ny };
+    }
     const natW = el.naturalWidth || remoteFrame?.width || rect.width;
     const natH = el.naturalHeight || remoteFrame?.height || rect.height;
     const scale = Math.min(rect.width / natW, rect.height / natH);
@@ -281,6 +308,13 @@ export function SessionOverlay({
             {device.name}
           </span>
           <span className="h-3.5 w-px bg-white/15" />
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-white"
+            title={`Started at ${startedAtLabel}`}
+          >
+            <Clock className="h-3 w-3 text-[#5BA8FF]" />
+            {formatDuration(elapsedSeconds)}
+          </span>
           <span className="font-mono text-cyanGlow">
             {role === 'host'
               ? hostSharing
@@ -372,6 +406,20 @@ export function SessionOverlay({
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </button>
+          {role === 'viewer' && (
+            <button
+              onClick={() => setFitMode((m) => (m === 'fit' ? 'fill' : 'fit'))}
+              title={fitMode === 'fit' ? 'Stretch to Fill Screen' : 'Keep Original Aspect Ratio'}
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
+                fitMode === 'fill'
+                  ? 'bg-[#0A7AFF]/30 text-[#7DD3FC]'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Scan className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{fitMode === 'fill' ? 'Fill' : 'Fit'}</span>
+            </button>
+          )}
           <button
             onClick={() => void toggleFullscreen()}
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
@@ -438,10 +486,10 @@ export function SessionOverlay({
               ) : (
                 <div className="flex flex-col items-center gap-4">
                   <Monitor className="h-14 w-14 text-emerald-400" />
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center justify-center gap-3">
                     <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                      Streaming PC Screen Live · {hostStats.sent} frames ({hostStats.lastKb} KB)
+                      Sharing Live · {formatDuration(elapsedSeconds)} (Started {startedAtLabel}) · {hostStats.sent} frames
                     </span>
                     <button
                       onClick={() => {
@@ -514,7 +562,9 @@ export function SessionOverlay({
                 e.preventDefault();
                 onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
               }}
-              className="h-full w-full touch-none cursor-default select-none rounded-xl object-contain shadow-2xl outline-none"
+              className={`h-full w-full touch-none cursor-default select-none outline-none ${
+                fitMode === 'fill' ? 'object-fill' : 'object-contain'
+              } ${isFullscreen ? '' : 'rounded-xl shadow-2xl'}`}
             />
           ) : (
             <div className="text-center">
