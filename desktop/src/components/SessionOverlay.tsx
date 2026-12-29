@@ -37,7 +37,7 @@ export function SessionOverlay({
   onDisconnect,
 }: SessionOverlayProps) {
   const [showDrawer, setShowDrawer] = useState(false);
-  const [showKeyMapper, setShowKeyMapper] = useState(device.platform === 'android');
+  const [showKeyMapper, setShowKeyMapper] = useState(role === 'viewer' && device.platform === 'android');
   const [hostSharing, setHostSharing] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
   const hostVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -222,14 +222,12 @@ export function SessionOverlay({
           }`}
         >
           {role === 'host' ? (
-            <div className="flex flex-col items-center justify-center p-6 text-center">
+            <div className="relative flex flex-col items-center justify-center p-6 text-center">
               <video
                 ref={hostVideoRef}
                 muted
                 playsInline
-                className={`mb-5 max-h-[52vh] max-w-full rounded-xl border border-white/10 shadow-2xl ${
-                  hostSharing ? 'block' : 'hidden'
-                }`}
+                className="pointer-events-none absolute -z-10 h-px w-px opacity-0"
               />
               {!hostSharing ? (
                 <>
@@ -253,21 +251,24 @@ export function SessionOverlay({
                   </button>
                 </>
               ) : (
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                    Streaming PC Screen Live (~12 FPS)
-                  </span>
-                  <button
-                    onClick={() => {
-                      hostStreamRef.current?.getTracks().forEach((t) => t.stop());
-                      setHostSharing(false);
-                      onDisconnect();
-                    }}
-                    className="rounded-xl bg-rose-500/20 px-4 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/35"
-                  >
-                    Stop Sharing
-                  </button>
+                <div className="flex flex-col items-center gap-4">
+                  <Monitor className="h-14 w-14 text-emerald-400" />
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                      Streaming PC Screen Live (~12 FPS)
+                    </span>
+                    <button
+                      onClick={() => {
+                        hostStreamRef.current?.getTracks().forEach((t) => t.stop());
+                        setHostSharing(false);
+                        onDisconnect();
+                      }}
+                      className="rounded-xl bg-rose-500/20 px-4 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/35"
+                    >
+                      Stop Sharing
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

@@ -57,6 +57,8 @@ export function useRelayClient(
   });
 
   const wsRef = useRef<WebSocket | null>(null);
+  const outgoingStateRef = useRef<OutgoingConnectState | null>(null);
+  outgoingStateRef.current = outgoingState;
   const onAcceptedRef = useRef(onAccepted);
   const onRemoteEndRef = useRef(onRemoteEnd);
   const onIdAssignedRef = useRef(onIdAssigned);
@@ -143,6 +145,10 @@ export function useRelayClient(
                 try {
                   const p = JSON.parse(raw);
                   if (p.kind === 'frame' && typeof p.jpeg === 'string') {
+                    if (outgoingStateRef.current?.status === 'waiting') {
+                      setOutgoingState(null);
+                      onAcceptedRef.current(String(msg.from_id || outgoingStateRef.current.targetId), 'viewer');
+                    }
                     const stats = frameStatsRef.current;
                     stats.count += 1;
                     const now = Date.now();
@@ -256,6 +262,15 @@ export function useRelayClient(
       const callerId = incomingRequest.from_id;
       setIncomingRequest(null);
       if (accepted) {
+        window.setTimeout(() => {
+          sendJson({
+            type: 'ConnectResponse',
+            from_id: myDeviceId,
+            to_id: callerId,
+            accepted: true,
+            reason: null,
+          });
+        }, 400);
         onAcceptedRef.current(callerId, 'host');
       }
     },
