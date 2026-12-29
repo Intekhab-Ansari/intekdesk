@@ -318,7 +318,7 @@ export function SessionOverlay({
           <span className="font-mono text-cyanGlow">
             {role === 'host'
               ? hostSharing
-                ? `${hostStats.lastKb} KB/frame`
+                ? 'Sharing Live'
                 : 'Ready'
               : remoteFrame
               ? `${remoteFrame.fps} FPS · HD`
@@ -489,7 +489,7 @@ export function SessionOverlay({
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                      Sharing Live · {formatDuration(elapsedSeconds)} (Started {startedAtLabel}) · {hostStats.sent} frames
+                      Sharing Your Screen · {formatDuration(elapsedSeconds)} (Started {startedAtLabel})
                     </span>
                     <button
                       onClick={() => {
