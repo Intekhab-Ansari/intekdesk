@@ -43,7 +43,7 @@ fn get_app_version() -> String {
 }
 
 #[tauri::command]
-async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
+async fn download_windows_update(url: String) -> Result<(), String> {
     if !url.starts_with("https://github.com/Intekhab-Ansari/intekdesk/releases/download/") {
         return Err("Untrusted update URL".to_string());
     }
@@ -67,24 +67,49 @@ async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<()
         return Err(format!("Installer download failed (exit {status})"));
     }
 
-    let script = format!(
-        "Start-Sleep -Seconds 1; Get-Process intekdesk-desktop-app -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 400; Start-Process -FilePath '{}' -ArgumentList '/S' -Wait; $exe = Join-Path $env:LOCALAPPDATA 'IntekDesk\\intekdesk-desktop-app.exe'; if (Test-Path $exe) {{ Start-Process -FilePath $exe }}",
-        temp_installer.to_string_lossy().replace('\'', "''")
+    Ok(())
+}
+
+#[tauri::command]
+fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
+    let temp_dir = std::env::temp_dir();
+    let installer = temp_dir.join("IntekDesk_update_setup.exe");
+    if !installer.exists() {
+        return Err("Downloaded installer not found".to_string());
+    }
+
+    let cmd_path = temp_dir.join("intekdesk_apply_update.cmd");
+    let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let app_exe = std::path::PathBuf::from(&local_app)
+        .join("IntekDesk")
+        .join("intekdesk-desktop-app.exe");
+
+    let bat = format!(
+        "@echo off\r\ntimeout /t 2 /nobreak >nul\r\ntaskkill /F /IM intekdesk-desktop-app.exe >nul 2>&1\r\ntimeout /t 1 /nobreak >nul\r\n\"{}\" /S\r\nstart \"\" \"{}\"\r\n",
+        installer.to_string_lossy(),
+        app_exe.to_string_lossy()
     );
+    std::fs::write(&cmd_path, bat).map_err(|e| format!("Failed to write updater script: {e}"))?;
 
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
-        const DETACHED_PROCESS: u32 = 0x00000008;
-        std::process::Command::new("powershell.exe")
-            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
-            .creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS)
+        std::process::Command::new("cmd.exe")
+            .args(["/C", &cmd_path.to_string_lossy().to_string()])
+            .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .map_err(|e| format!("Failed to launch installer: {e}"))?;
+            .map_err(|e| format!("Failed to launch updater: {e}"))?;
     }
 
+    std::thread::sleep(std::time::Duration::from_millis(200));
     app.exit(0);
     Ok(())
+}
+
+#[tauri::command]
+async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    download_windows_update(url).await?;
+    launch_windows_update(app)
 }
 
 fn main() {
@@ -93,6 +118,8 @@ fn main() {
             get_local_device_info,
             lock_local_device,
             get_app_version,
+            download_windows_update,
+            launch_windows_update,
             install_windows_update
         ])
         .run(tauri::generate_context!())

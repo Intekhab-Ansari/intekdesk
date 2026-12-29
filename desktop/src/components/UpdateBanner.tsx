@@ -28,11 +28,14 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
       try {
         setStage('downloading');
         setProgress(35);
-        setStatusMsg(`Downloading & installing IntekDesk v${manifest.version}...`);
-        await tauri.invoke('install_windows_update', { url: installerUrl });
+        setStatusMsg(`Downloading IntekDesk v${manifest.version}...`);
+        await tauri.invoke('download_windows_update', { url: installerUrl });
         setStage('verifying');
-        setProgress(90);
-        setStatusMsg('Restarting IntekDesk to finish update...');
+        setProgress(85);
+        setStatusMsg(`Installing IntekDesk v${manifest.version} & restarting...`);
+        await new Promise((r) => setTimeout(r, 250));
+        setProgress(95);
+        await tauri.invoke('launch_windows_update');
         return;
       } catch (err) {
         setStage('error');
