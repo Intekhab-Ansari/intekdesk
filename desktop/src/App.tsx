@@ -123,7 +123,7 @@ export default function App() {
       const dev: Device = pairingDevice ?? {
         id: peerId,
         name: `Remote Peer (${peerId})`,
-        platform: 'android',
+        platform: 'windows',
         osVersion: 'Connected via E2EE Relay',
         online: true,
         lastSeen: 'Active now',

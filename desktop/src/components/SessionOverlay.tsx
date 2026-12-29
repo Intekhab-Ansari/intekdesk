@@ -45,6 +45,7 @@ export function SessionOverlay({
   const hostStreamRef = useRef<MediaStream | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number; nx: number; ny: number } | null>(null);
+  const lastMoveSentRef = useRef<number>(0);
   const onSendControlRef = useRef(onSendControl);
   onSendControlRef.current = onSendControl;
 
@@ -52,9 +53,17 @@ export function SessionOverlay({
     setHostError(null);
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 12, max: 15 } },
+        video: {
+          displaySurface: 'monitor',
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 15, max: 24 },
+        } as MediaTrackConstraints,
         audio: false,
-      });
+        preferCurrentTab: false,
+        selfBrowserSurface: 'exclude',
+        surfaceSwitching: 'exclude',
+      } as DisplayMediaStreamOptions);
       hostStreamRef.current = stream;
       setHostSharing(true);
       if (hostVideoRef.current) {
@@ -77,14 +86,14 @@ export function SessionOverlay({
     const timer = window.setInterval(() => {
       const video = hostVideoRef.current;
       if (!video || !ctx || video.videoWidth <= 0 || video.videoHeight <= 0) return;
-      const targetW = Math.min(854, video.videoWidth);
+      const targetW = Math.min(1440, video.videoWidth);
       const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       ctx.drawImage(video, 0, 0, targetW, targetH);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
       const idx = dataUrl.indexOf(',');
       if (idx > 0) {
         const b64 = dataUrl.slice(idx + 1);
@@ -136,10 +145,17 @@ export function SessionOverlay({
           </span>
           <span className="h-3.5 w-px bg-white/15" />
           <span className="font-mono text-cyanGlow">
-            {remoteFrame ? `${remoteFrame.fps} FPS` : `${device.fpsCap} FPS`}
+            {role === 'host'
+              ? hostSharing
+                ? `${hostStats.lastKb} KB/frame`
+                : 'Ready'
+              : remoteFrame
+              ? `${remoteFrame.fps} FPS · HD`
+              : 'Connecting…'}
           </span>
-          <span className="font-mono text-emerald-400">{device.latencyMs} ms</span>
-          <span className="hidden font-mono text-slate-300 sm:inline">24.6 Mbps</span>
+          <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-200 sm:inline">
+            {permissions.controlInput ? 'Mouse & Keyboard On' : 'View Only'}
+          </span>
           <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
             <Lock className="h-3 w-3" /> E2EE
           </span>
@@ -172,17 +188,42 @@ export function SessionOverlay({
               <VolumeX className="h-3.5 w-3.5" />
             )}
           </button>
-          <button
-            onClick={() => setShowKeyMapper((v) => !v)}
-            title="Touch / Key Mapper (QtScrcpy Mode)"
-            className={`rounded-full p-1.5 transition ${
-              showKeyMapper
-                ? 'bg-cyanGlow/20 text-cyanGlow'
-                : 'text-slate-300 hover:bg-white/10'
-            }`}
-          >
-            <Gamepad2 className="h-3.5 w-3.5" />
-          </button>
+          {device.platform === 'android' && (
+            <>
+              <button
+                onClick={() => setShowKeyMapper((v) => !v)}
+                title="Touch / Key Mapper (QtScrcpy Mode)"
+                className={`rounded-full p-1.5 transition ${
+                  showKeyMapper
+                    ? 'bg-cyanGlow/20 text-cyanGlow'
+                    : 'text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                <Gamepad2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => onSendControl({ kind: 'action', action: 'BACK' })}
+                title="Android Back"
+                className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => onSendControl({ kind: 'action', action: 'HOME' })}
+                title="Android Home"
+                className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <Home className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => onSendControl({ kind: 'action', action: 'RECENTS' })}
+                title="Android Recents"
+                className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <Layers className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
           <button
             onClick={() => setShowDrawer((v) => !v)}
             title="Permissions & Settings"
@@ -193,27 +234,6 @@ export function SessionOverlay({
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => onSendControl({ kind: 'action', action: 'BACK' })}
-            title="Android Back"
-            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => onSendControl({ kind: 'action', action: 'HOME' })}
-            title="Android Home"
-            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <Home className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => onSendControl({ kind: 'action', action: 'RECENTS' })}
-            title="Android Recents"
-            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <Layers className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={onDisconnect}
@@ -250,12 +270,14 @@ export function SessionOverlay({
               />
               {!hostSharing ? (
                 <>
-                  <Monitor className="mx-auto mb-3 h-14 w-14 text-[#0A7AFF]" />
+                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0A7AFF]/15 ring-1 ring-[#0A7AFF]/35">
+                    <Monitor className="h-8 w-8 text-[#5BA8FF]" />
+                  </div>
                   <h3 className="text-xl font-semibold text-white">
-                    Share Your PC Screen to {device.name}
+                    Share Entire Screen with {device.name}
                   </h3>
-                  <p className="mt-1 text-sm text-slate-400">
-                    Click below to pick a screen or window to stream live
+                  <p className="mt-1.5 max-w-md text-sm text-slate-400">
+                    Click below, choose the <strong className="text-slate-200">Entire Screen</strong> tab, and click <strong className="text-slate-200">Share</strong>. Remote mouse &amp; keyboard control will be enabled automatically.
                   </p>
                   {hostError && (
                     <p className="mt-3 rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs text-rose-300">
@@ -297,36 +319,58 @@ export function SessionOverlay({
               src={remoteFrame.dataUrl}
               alt={`Live screen of ${device.name}`}
               draggable={false}
+              tabIndex={0}
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerMove={(e) => {
+                if (!permissions.controlInput) return;
+                const now = performance.now();
+                if (now - lastMoveSentRef.current < 30) return;
+                lastMoveSentRef.current = now;
+                const pt = getNormalizedPoint(e.clientX, e.clientY);
+                if (pt) {
+                  onSendControlRef.current({ kind: 'mouse_move', nx: pt.nx, ny: pt.ny });
+                }
+              }}
               onPointerDown={(e) => {
                 e.preventDefault();
+                e.currentTarget.focus();
                 if (!permissions.controlInput) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const pt = getNormalizedPoint(e.clientX, e.clientY);
                 if (pt) {
                   pointerStartRef.current = { x: e.clientX, y: e.clientY, nx: pt.nx, ny: pt.ny };
+                  const button = e.button === 2 ? 1 : e.button === 1 ? 2 : 0;
+                  onSendControlRef.current({ kind: 'mouse_down', button, nx: pt.nx, ny: pt.ny });
                 }
               }}
               onPointerUp={(e) => {
                 e.preventDefault();
-                if (!permissions.controlInput || !pointerStartRef.current) return;
-                const start = pointerStartRef.current;
+                if (!permissions.controlInput) return;
                 pointerStartRef.current = null;
                 const pt = getNormalizedPoint(e.clientX, e.clientY);
                 if (!pt) return;
-                const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-                if (dist < 14) {
-                  onSendControl({ kind: 'tap', nx: pt.nx, ny: pt.ny });
-                } else {
-                  onSendControl({
-                    kind: 'swipe',
-                    nx1: start.nx,
-                    ny1: start.ny,
-                    nx2: pt.nx,
-                    ny2: pt.ny,
-                  });
-                }
+                const button = e.button === 2 ? 1 : e.button === 1 ? 2 : 0;
+                onSendControlRef.current({ kind: 'mouse_up', button, nx: pt.nx, ny: pt.ny });
               }}
-              className="max-h-full max-w-full touch-none cursor-default select-none rounded-xl object-contain shadow-2xl"
+              onWheel={(e) => {
+                if (!permissions.controlInput) return;
+                onSendControlRef.current({
+                  kind: 'wheel',
+                  dx: Math.sign(-e.deltaX),
+                  dy: Math.sign(-e.deltaY),
+                });
+              }}
+              onKeyDown={(e) => {
+                if (!permissions.controlInput) return;
+                e.preventDefault();
+                onSendControlRef.current({ kind: 'key_down', keycode: e.keyCode });
+              }}
+              onKeyUp={(e) => {
+                if (!permissions.controlInput) return;
+                e.preventDefault();
+                onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
+              }}
+              className="max-h-full max-w-full touch-none cursor-crosshair select-none rounded-xl object-contain shadow-2xl outline-none"
             />
           ) : (
             <div className="text-center">
@@ -335,11 +379,11 @@ export function SessionOverlay({
                 Waiting for Live Stream — {device.name}
               </h3>
               <p className="mt-1 text-sm text-slate-400">
-                Tap <strong className="text-white">Start now</strong> on your phone to begin screen sharing
+                Waiting for the remote device to click <strong className="text-white">Start Sharing PC Screen</strong>
               </p>
               <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-cyanGlow/25 bg-cyanGlow/10 px-4 py-1.5 text-xs text-cyanGlow">
                 <MousePointer2 className="h-3.5 w-3.5" />
-                Click or drag on the phone screen once visible to control it
+                Click, scroll, or type on the remote screen once visible to control it
               </p>
             </div>
           )}

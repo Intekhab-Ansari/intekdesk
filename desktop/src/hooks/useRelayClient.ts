@@ -163,6 +163,31 @@ export function useRelayClient(
                       height: Number(p.h) || 1200,
                       fps: stats.fps || 10,
                     });
+                  } else if (
+                    p.kind === 'mouse_move' ||
+                    p.kind === 'mouse_down' ||
+                    p.kind === 'mouse_up' ||
+                    p.kind === 'tap' ||
+                    p.kind === 'wheel' ||
+                    p.kind === 'key_down' ||
+                    p.kind === 'key_up'
+                  ) {
+                    const tauri = (
+                      window as unknown as {
+                        __TAURI_INTERNALS__?: {
+                          invoke?: (cmd: string, args: Record<string, unknown>) => Promise<unknown>;
+                        };
+                      }
+                    ).__TAURI_INTERNALS__;
+                    tauri?.invoke?.('inject_remote_input', {
+                      kind: String(p.kind),
+                      nx: typeof p.nx === 'number' ? p.nx : null,
+                      ny: typeof p.ny === 'number' ? p.ny : null,
+                      button: typeof p.button === 'number' ? p.button : null,
+                      dx: typeof p.dx === 'number' ? p.dx : null,
+                      dy: typeof p.dy === 'number' ? p.dy : null,
+                      keycode: typeof p.keycode === 'number' ? p.keycode : null,
+                    }).catch(() => {});
                   }
                 } catch {
                   // Ignore non-JSON or encrypted relay payloads

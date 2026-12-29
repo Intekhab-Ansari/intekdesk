@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use intekdesk_core::{lock_workstation, primary_screen_size, DeviceIdentity};
+use intekdesk_core::{inject_input, lock_workstation, primary_screen_size, DeviceIdentity, InputEvent};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -35,6 +35,46 @@ fn get_local_device_info() -> LocalDeviceInfo {
 #[tauri::command]
 fn lock_local_device() -> Result<(), String> {
     lock_workstation().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn inject_remote_input(
+    kind: String,
+    nx: Option<f32>,
+    ny: Option<f32>,
+    button: Option<u8>,
+    dx: Option<f32>,
+    dy: Option<f32>,
+    keycode: Option<u32>,
+) -> Result<(), String> {
+    let x = nx.unwrap_or(0.5);
+    let y = ny.unwrap_or(0.5);
+    let btn = button.unwrap_or(0);
+    match kind.as_str() {
+        "mouse_move" => inject_input(&InputEvent::PointerMove { x, y }).map_err(|e| e.to_string()),
+        "mouse_down" => inject_input(&InputEvent::PointerDown { button: btn, x, y }).map_err(|e| e.to_string()),
+        "mouse_up" => inject_input(&InputEvent::PointerUp { button: btn, x, y }).map_err(|e| e.to_string()),
+        "tap" => {
+            inject_input(&InputEvent::PointerDown { button: 0, x, y }).map_err(|e| e.to_string())?;
+            inject_input(&InputEvent::PointerUp { button: 0, x, y }).map_err(|e| e.to_string())
+        }
+        "wheel" => inject_input(&InputEvent::Scroll {
+            dx: dx.unwrap_or(0.0),
+            dy: dy.unwrap_or(0.0),
+        })
+        .map_err(|e| e.to_string()),
+        "key_down" => inject_input(&InputEvent::KeyDown {
+            keycode: keycode.unwrap_or(0),
+            modifiers: 0,
+        })
+        .map_err(|e| e.to_string()),
+        "key_up" => inject_input(&InputEvent::KeyUp {
+            keycode: keycode.unwrap_or(0),
+            modifiers: 0,
+        })
+        .map_err(|e| e.to_string()),
+        _ => Ok(()),
+    }
 }
 
 #[tauri::command]
@@ -124,6 +164,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,
             lock_local_device,
+            inject_remote_input,
             get_app_version,
             download_windows_update,
             launch_windows_update,
