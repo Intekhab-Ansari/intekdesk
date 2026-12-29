@@ -122,11 +122,12 @@ fn encode_ws_frame(opcode: u8, payload: &[u8]) -> Vec<u8> {
     frame
 }
 
-async fn read_ws_frame<R: AsyncReadExt + Unpin>(reader: &mut R) -> anyhow::Result<Option<(u8, Vec<u8>)>> {
+async fn read_ws_frame<R: AsyncReadExt + Unpin>(reader: &mut R) -> anyhow::Result<Option<(bool, u8, Vec<u8>)>> {
     let mut header = [0u8; 2];
     if reader.read_exact(&mut header).await.is_err() {
         return Ok(None);
     }
+    let fin = (header[0] & 0x80) != 0;
     let opcode = header[0] & 0x0F;
     let masked = (header[1] & 0x80) != 0;
     let mut len = (header[1] & 0x7F) as u64;
@@ -163,7 +164,7 @@ async fn read_ws_frame<R: AsyncReadExt + Unpin>(reader: &mut R) -> anyhow::Resul
         }
     }
 
-    Ok(Some((opcode, payload)))
+    Ok(Some((fin, opcode, payload)))
 }
 
 pub async fn serve_ws(listener: TcpListener, registry: Registry) -> anyhow::Result<()> {
@@ -255,16 +256,44 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
     });
 
     let mut registered_id: Option<String> = None;
+    let mut frag_buf: Vec<u8> = Vec::new();
+    let mut frag_active = false;
     let mut loop_res: anyhow::Result<()> = Ok(());
 
     loop {
         match read_ws_frame(&mut reader).await {
-            Ok(Some((opcode, payload))) => match opcode {
+            Ok(Some((fin, opcode, payload))) => match opcode {
                 0x1 => {
-                    if let Ok(text) = String::from_utf8(payload) {
-                        if let Err(e) = handle_signal_line(&text, addr, &registry, &tx, &mut registered_id).await {
-                            loop_res = Err(e);
+                    if fin {
+                        frag_buf.clear();
+                        frag_active = false;
+                        if let Ok(text) = String::from_utf8(payload) {
+                            if let Err(e) = handle_signal_line(&text, addr, &registry, &tx, &mut registered_id).await {
+                                loop_res = Err(e);
+                                break;
+                            }
+                        }
+                    } else {
+                        frag_buf = payload;
+                        frag_active = true;
+                    }
+                }
+                0x0 => {
+                    if frag_active {
+                        if frag_buf.len() + payload.len() > 4 * 1024 * 1024 {
+                            loop_res = Err(anyhow::anyhow!("Fragmented WebSocket message too large"));
                             break;
+                        }
+                        frag_buf.extend_from_slice(&payload);
+                        if fin {
+                            let full = std::mem::take(&mut frag_buf);
+                            frag_active = false;
+                            if let Ok(text) = String::from_utf8(full) {
+                                if let Err(e) = handle_signal_line(&text, addr, &registry, &tx, &mut registered_id).await {
+                                    loop_res = Err(e);
+                                    break;
+                                }
+                            }
                         }
                     }
                 }
