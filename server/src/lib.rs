@@ -289,8 +289,12 @@ async fn handle_client(stream: TcpStream, addr: SocketAddr, registry: Registry) 
     }
 
     if let Some(id) = registered_id {
-        registry.write().await.remove(&normalize_id(&id));
-        info!("Peer {id} offline");
+        let key = normalize_id(&id);
+        let mut peers = registry.write().await;
+        if peers.get(&key).map(|p| p.tx.same_channel(&tx)).unwrap_or(false) {
+            peers.remove(&key);
+            info!("Peer {id} offline");
+        }
     }
     writer_task.abort();
     loop_res

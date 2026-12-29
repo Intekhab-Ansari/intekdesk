@@ -312,8 +312,12 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
     }
 
     if let Some(id) = registered_id {
-        registry.write().await.remove(&normalize_id(&id));
-        info!("WebSocket peer {id} offline");
+        let key = normalize_id(&id);
+        let mut peers = registry.write().await;
+        if peers.get(&key).map(|p| p.tx.same_channel(&tx)).unwrap_or(false) {
+            peers.remove(&key);
+            info!("WebSocket peer {id} offline");
+        }
     }
     writer_task.abort();
     loop_res
