@@ -22,7 +22,7 @@ interface SessionOverlayProps {
   role?: 'viewer' | 'host';
   permissions: SessionPermissions;
   remoteFrame: RemoteFrame | null;
-  onSendControl: (payload: Record<string, unknown>) => void;
+  onSendControl: (payload: Record<string, unknown>) => boolean | void;
   onTogglePermission: (key: keyof SessionPermissions) => void;
   onDisconnect: () => void;
 }
@@ -40,10 +40,13 @@ export function SessionOverlay({
   const [showKeyMapper, setShowKeyMapper] = useState(role === 'viewer' && device.platform === 'android');
   const [hostSharing, setHostSharing] = useState(false);
   const [hostError, setHostError] = useState<string | null>(null);
+  const [hostStats, setHostStats] = useState<{ sent: number; lastKb: number }>({ sent: 0, lastKb: 0 });
   const hostVideoRef = useRef<HTMLVideoElement | null>(null);
   const hostStreamRef = useRef<MediaStream | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number; nx: number; ny: number } | null>(null);
+  const onSendControlRef = useRef(onSendControl);
+  onSendControlRef.current = onSendControl;
 
   const startHostCapture = async () => {
     setHostError(null);
@@ -74,29 +77,36 @@ export function SessionOverlay({
     const timer = window.setInterval(() => {
       const video = hostVideoRef.current;
       if (!video || !ctx || video.videoWidth <= 0 || video.videoHeight <= 0) return;
-      const targetW = Math.min(960, video.videoWidth);
+      const targetW = Math.min(854, video.videoWidth);
       const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       ctx.drawImage(video, 0, 0, targetW, targetH);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
       const idx = dataUrl.indexOf(',');
       if (idx > 0) {
-        onSendControl({
+        const b64 = dataUrl.slice(idx + 1);
+        const sentOk = onSendControlRef.current({
           kind: 'frame',
           w: targetW,
           h: targetH,
-          jpeg: dataUrl.slice(idx + 1),
+          jpeg: b64,
         });
+        if (sentOk !== false) {
+          setHostStats((prev) => ({
+            sent: prev.sent + 1,
+            lastKb: Math.max(1, Math.round(b64.length / 1024)),
+          }));
+        }
       }
-    }, 85);
+    }, 100);
 
     return () => {
       window.clearInterval(timer);
     };
-  }, [role, hostSharing, onSendControl]);
+  }, [role, hostSharing]);
 
   useEffect(() => {
     return () => {
@@ -227,7 +237,16 @@ export function SessionOverlay({
                 ref={hostVideoRef}
                 muted
                 playsInline
-                className="pointer-events-none absolute -z-10 h-px w-px opacity-0"
+                autoPlay
+                style={{
+                  position: 'fixed',
+                  bottom: 0,
+                  right: 0,
+                  width: '2px',
+                  height: '2px',
+                  opacity: 0.01,
+                  pointerEvents: 'none',
+                }}
               />
               {!hostSharing ? (
                 <>
@@ -256,7 +275,7 @@ export function SessionOverlay({
                   <div className="flex items-center gap-3">
                     <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300">
                       <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                      Streaming PC Screen Live (~12 FPS)
+                      Streaming PC Screen Live · {hostStats.sent} frames ({hostStats.lastKb} KB)
                     </span>
                     <button
                       onClick={() => {

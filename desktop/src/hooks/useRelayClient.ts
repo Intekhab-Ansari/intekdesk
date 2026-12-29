@@ -291,7 +291,14 @@ export function useRelayClient(
 
   const sendRelayControl = useCallback(
     (peerId: string, payload: Record<string, unknown>) => {
-      sendJson({
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        return false;
+      }
+      if (payload.kind === 'frame' && ws.bufferedAmount > 256 * 1024) {
+        return false;
+      }
+      return sendJson({
         type: 'RelayData',
         from_id: myDeviceId,
         to_id: peerId,
