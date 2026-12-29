@@ -35,26 +35,26 @@ export function IncomingRequestModal({
             <ShieldAlert className="h-6 w-6 animate-pulse" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-white">Incoming Connection Request</h2>
+            <h2 className="text-lg font-bold text-white">Someone Wants to Connect</h2>
             <p className="text-xs text-slate-400">
-              A remote device wants to connect to your screen
+              Allow this person to view and control your screen?
             </p>
           </div>
         </div>
 
         <div className="mb-5 rounded-xl border border-white/10 bg-obsidian/80 p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Caller</span>
+            <span>From</span>
             <span className="font-semibold text-white">{request.from_name}</span>
           </div>
           <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
-            <span>Caller ID</span>
+            <span>Device ID</span>
             <span className="font-mono font-semibold text-cyanGlow">{request.from_id}</span>
           </div>
           {formattedSas && (
             <div className="mt-3 border-t border-white/10 pt-3 text-center">
               <p className="text-[10px] uppercase tracking-widest text-slate-400">
-                Verification Code
+                Security Code
               </p>
               <p className="mt-1 font-mono text-2xl font-bold tracking-[0.28em] text-[#0A7AFF]">
                 {formattedSas}
@@ -69,14 +69,14 @@ export function IncomingRequestModal({
             className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/15 px-4 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/25"
           >
             <XCircle className="h-4 w-4" />
-            Reject
+            Decline
           </button>
           <button
             onClick={onAccept}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-obsidian shadow-[0_8px_24px_rgba(16,185,129,0.35)] transition hover:bg-emerald-400"
           >
             <CheckCircle2 className="h-4 w-4" />
-            Accept
+            Allow &amp; Share
           </button>
         </div>
       </div>

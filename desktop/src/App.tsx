@@ -91,6 +91,10 @@ export default function App() {
     localStorage.setItem('intekdesk_id_migrated_v2', '1');
     return fresh;
   });
+  const [myDeviceName, setMyDeviceName] = useState<string>(() => {
+    return localStorage.getItem('intekdesk_my_name') || 'My PC';
+  });
+  const [editingName, setEditingName] = useState(false);
   const [myFingerprint, setMyFingerprint] = useState<string>(() => {
     const existing = localStorage.getItem('intekdesk_my_fp');
     if (existing && existing !== MY_FINGERPRINT) {
@@ -159,6 +163,25 @@ export default function App() {
     localStorage.setItem('intekdesk_id_migrated_v2', '1');
   }, []);
 
+  useEffect(() => {
+    if (localStorage.getItem('intekdesk_my_name')) return;
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke?: <T>(cmd: string) => Promise<T>;
+        };
+      }
+    ).__TAURI_INTERNALS__;
+    tauri?.invoke?.<string>('get_device_name')
+      .then((name) => {
+        if (name && name.trim()) {
+          setMyDeviceName(name.trim());
+          localStorage.setItem('intekdesk_my_name', name.trim());
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const {
     relayUrl,
     relayStatus,
@@ -173,6 +196,7 @@ export default function App() {
     clearOutgoingState,
   } = useRelayClient(
     myDeviceId,
+    myDeviceName,
     myFingerprint,
     handleSessionAccepted,
     handleRemoteSessionEnd,
@@ -283,7 +307,7 @@ export default function App() {
               Intek<span className="text-[#0A7AFF]">Desk</span>
             </h1>
             <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-slate-400">
-              Remote Control
+              Screen Share &amp; Control
             </p>
           </div>
         </div>
@@ -292,14 +316,14 @@ export default function App() {
         <div className="id-card-glow mb-6 rounded-2xl border border-[#0A7AFF]/35 p-4">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              This Device ID
+              Your Device ID
             </p>
             <button
               onClick={handleRotateId}
               className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300 transition hover:bg-white/15 hover:text-white"
-              title="Generate a fresh cryptographic Device ID"
+              title="Get a new Device ID"
             >
-              <RefreshCw className="h-2.5 w-2.5" /> Change ID
+              <RefreshCw className="h-2.5 w-2.5" /> New ID
             </button>
           </div>
           <div className="mt-1 flex items-center justify-between">
@@ -309,14 +333,41 @@ export default function App() {
             <button
               onClick={handleCopyId}
               className="rounded-lg bg-white/10 p-2 text-cyanGlow transition hover:bg-white/20"
-              title="Copy Device ID"
+              title="Copy your ID"
             >
               {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
-          <div className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300">
+          <div className="mt-3 border-t border-white/10 pt-2.5">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400">
+              <span>Your Name</span>
+              <button
+                onClick={() => setEditingName((v) => !v)}
+                className="text-[#5BA8FF] hover:underline"
+              >
+                {editingName ? 'Done' : 'Edit'}
+              </button>
+            </div>
+            {editingName ? (
+              <input
+                value={myDeviceName}
+                onChange={(e) => {
+                  setMyDeviceName(e.target.value);
+                  localStorage.setItem('intekdesk_my_name', e.target.value);
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && setEditingName(false)}
+                placeholder="e.g. Intekhab's Laptop"
+                className="mt-1 w-full rounded-lg border border-[#0A7AFF]/40 bg-obsidian px-2.5 py-1 text-xs text-white focus:outline-none"
+              />
+            ) : (
+              <p className="mt-0.5 truncate text-xs font-semibold text-slate-200">
+                {myDeviceName}
+              </p>
+            )}
+          </div>
+          <div className="mt-2.5 inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300">
             <Lock className="h-3 w-3" />
-            <span className="font-mono">{myFingerprint}</span>
+            <span>Private &amp; Encrypted</span>
           </div>
         </div>
 
@@ -324,9 +375,9 @@ export default function App() {
         <nav className="flex flex-row gap-1.5 lg:flex-col">
           {(
             [
-              ['devices', 'Devices', Monitor],
-              ['security', 'Security & Audit', ShieldCheck],
-              ['server', 'Self-Host Server', Server],
+              ['devices', 'Saved Devices', Monitor],
+              ['security', 'Privacy & Activity', ShieldCheck],
+              ['server', 'Connection Settings', Server],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
@@ -351,10 +402,10 @@ export default function App() {
           <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-slate-400">
             <div className="flex items-center gap-2 font-medium text-emerald-400">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              Unlimited Sessions Enabled
+              Free &amp; Unlimited
             </div>
             <p className="mt-1">
-              Self-hosted E2EE mode. No time limits, ads, or commercial lockouts.
+              No time limits or ads. Your screen stays private between you and your friend.
             </p>
           </div>
           <button
@@ -396,16 +447,16 @@ export default function App() {
             />
             <span className="font-medium text-slate-200">
               {relayStatus === 'connected'
-                ? `Relay Connected (${relayUrl}) · E2EE`
+                ? 'Online · Ready to Connect'
                 : relayStatus === 'connecting'
-                ? `Connecting to Relay (${relayUrl})…`
-                : `Relay Offline (${relayUrl})`}
+                ? 'Connecting to server…'
+                : 'Offline — Check Internet'}
             </span>
             <span className="hidden text-slate-600 sm:inline">|</span>
-            <span className="hidden font-mono text-slate-400 sm:inline">Noise_XX_25519</span>
+            <span className="hidden text-slate-400 sm:inline">Private Encrypted Connection</span>
           </div>
-          <span className="rounded-full bg-[#0A7AFF]/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#60A5FA] ring-1 ring-[#0A7AFF]/30">
-            Unlimited Time
+          <span className="rounded-full bg-[#0A7AFF]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#60A5FA] ring-1 ring-[#0A7AFF]/30">
+            No Time Limit
           </span>
         </div>
 
@@ -437,7 +488,7 @@ export default function App() {
                   setRemoteId(digits.replace(/(\d{3})(?=\d)/g, '$1 '));
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
-                placeholder="Enter Remote ID (e.g. 814 209 663)"
+                placeholder="Enter friend's 9-digit ID (e.g. 814 209 663)"
                 className="w-64 rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-wider text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-72"
               />
             </div>
@@ -454,9 +505,9 @@ export default function App() {
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold text-white">Your Devices</h2>
+                <h2 className="text-xl font-semibold text-white">Saved Devices</h2>
                 <p className="text-xs text-slate-400">
-                  Direct P2P QUIC with automatic zero-knowledge relay fallback
+                  Devices you connected with recently
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -465,7 +516,7 @@ export default function App() {
                   <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter devices…"
+                    placeholder="Search devices…"
                     className="rounded-xl border border-white/10 bg-surface/80 py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-cyanGlow/50 focus:outline-none"
                   />
                 </div>
@@ -473,7 +524,7 @@ export default function App() {
                   onClick={() => handleQuickConnect()}
                   className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10"
                 >
-                  <Plus className="h-4 w-4 text-cyanGlow" /> Pair
+                  <Plus className="h-4 w-4 text-cyanGlow" /> Add
                 </button>
               </div>
             </div>
@@ -481,9 +532,9 @@ export default function App() {
             {filteredDevices.length === 0 ? (
               <div className="glass-card rounded-2xl border-dashed border-white/15 p-8 text-center">
                 <Monitor className="mx-auto mb-3 h-10 w-10 text-[#0A7AFF]/80" />
-                <h3 className="text-base font-semibold text-white">No paired devices yet</h3>
+                <h3 className="text-base font-semibold text-white">No saved devices yet</h3>
                 <p className="mx-auto mt-1 max-w-md text-xs text-slate-400">
-                  Enter a Remote ID above (from your phone or another PC running IntekDesk) and click <strong className="text-white">Connect</strong> to pair and save it here.
+                  Type a 9-digit Device ID above and click <strong className="text-white">Connect</strong> to start sharing or controlling a screen.
                 </p>
               </div>
             ) : (

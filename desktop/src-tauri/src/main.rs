@@ -134,6 +134,25 @@ fn get_app_version() -> String {
 }
 
 #[tauri::command]
+fn get_device_name() -> String {
+    let user = std::env::var("USERNAME")
+        .or_else(|_| std::env::var("USER"))
+        .unwrap_or_default();
+    let host = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_default();
+    if !user.is_empty() && !host.is_empty() {
+        format!("{user} ({host})")
+    } else if !host.is_empty() {
+        host
+    } else if !user.is_empty() {
+        user
+    } else {
+        "My PC".to_string()
+    }
+}
+
+#[tauri::command]
 async fn download_windows_update(url: String) -> Result<(), String> {
     if !url.starts_with("https://github.com/Intekhab-Ansari/intekdesk/releases/download/") {
         return Err("Untrusted update URL".to_string());
@@ -218,6 +237,7 @@ fn main() {
             capture_screen_jpeg,
             inject_remote_input,
             get_app_version,
+            get_device_name,
             download_windows_update,
             launch_windows_update,
             install_windows_update

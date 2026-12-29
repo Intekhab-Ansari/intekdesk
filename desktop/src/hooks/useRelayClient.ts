@@ -26,6 +26,7 @@ export const DEFAULT_RELAY_WS_URL = 'wss://intekdesk-relay.onrender.com';
 
 export function useRelayClient(
   myDeviceId: string,
+  myDeviceName: string,
   myFingerprint: string,
   onAccepted: (peerId: string, role: 'viewer' | 'host') => void,
   onRemoteEnd: (peerId: string) => void,
@@ -254,14 +255,14 @@ export function useRelayClient(
         type: 'ConnectRequest',
         from_id: myDeviceId,
         to_id: targetId,
-        from_name: `IntekDesk PC (${myDeviceId})`,
+        from_name: myDeviceName.trim() || `PC (${myDeviceId})`,
         sas_code: sasCode,
       });
       if (!sent) {
         setOutgoingState({
           targetId,
           status: 'rejected',
-          reason: `Relay server unreachable at ${relayUrl}. Start IntekDesk Server or check Self-Host Server settings.`,
+          reason: `Server unreachable at ${relayUrl}. Check your internet connection or Connection Settings.`,
         });
         return false;
       }
@@ -271,7 +272,7 @@ export function useRelayClient(
       });
       return true;
     },
-    [myDeviceId, relayUrl, sendJson]
+    [myDeviceId, myDeviceName, relayUrl, sendJson]
   );
 
   const respondToIncoming = useCallback(

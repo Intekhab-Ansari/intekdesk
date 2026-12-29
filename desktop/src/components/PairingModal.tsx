@@ -37,23 +37,23 @@ export function PairingModal({
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-white">Verify E2EE Pairing</h2>
+            <h2 className="text-lg font-semibold text-white">Connect to Device</h2>
             <p className="text-xs text-slate-400">
-              Noise_XX_25519_ChaChaPoly_BLAKE2s
+              Private encrypted connection
             </p>
           </div>
         </div>
 
         <div className="mb-5 rounded-xl border border-white/10 bg-obsidian/70 p-4 text-center">
           <p className="mb-2 text-xs uppercase tracking-widest text-slate-400">
-            Confirm matching code on {device.name}
+            Security code for {device.name}
           </p>
           <div className="font-mono text-3xl font-bold tracking-[0.3em] text-cyanGlow">
             {sasCode.slice(0, 3)} {sasCode.slice(3, 6)}
           </div>
           <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-emerald-400">
             <Lock className="h-3.5 w-3.5" />
-            <span>Ed25519 Fingerprint: {device.fingerprint}</span>
+            <span>Protected &amp; Private</span>
           </div>
         </div>
 
@@ -61,9 +61,9 @@ export function PairingModal({
           <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#0A7AFF]/35 bg-[#0A7AFF]/10 p-3.5 text-xs text-slate-200">
             <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#0A7AFF]" />
             <div>
-              <p className="font-semibold text-white">Waiting for receiver to accept…</p>
+              <p className="font-semibold text-white">Waiting for them to accept…</p>
               <p className="mt-0.5 text-slate-400">
-                An alert has been sent to {device.id}. Connection will start once they accept.
+                A request was sent to {device.id}. Screen sharing starts as soon as they click Allow.
               </p>
             </div>
           </div>
@@ -73,7 +73,7 @@ export function PairingModal({
           <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3.5 text-xs text-rose-200">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
             <div>
-              <p className="font-semibold text-rose-300">Connection not accepted</p>
+              <p className="font-semibold text-rose-300">Could not connect</p>
               <p className="mt-0.5 text-rose-200/80">{outgoingState?.reason}</p>
             </div>
           </div>
@@ -83,8 +83,7 @@ export function PairingModal({
           <div className="mb-6 flex items-center gap-3 rounded-xl border border-indigoGlow/25 bg-indigoGlow/10 p-3 text-xs text-slate-300">
             <QrCode className="h-8 w-8 shrink-0 text-indigoGlow" />
             <p>
-              Even if traffic traverses your self-hosted relay server, it remains
-              end-to-end encrypted. Zero-knowledge by design.
+              The other person will see your name and must click Allow before you can view or control their screen.
             </p>
           </div>
         )}
