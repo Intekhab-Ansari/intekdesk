@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   Clock,
   EyeOff,
   Gamepad2,
@@ -43,6 +45,7 @@ export function SessionOverlay({
   const [showDrawer, setShowDrawer] = useState(false);
   const [showKeyMapper, setShowKeyMapper] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [toolbarExpanded, setToolbarExpanded] = useState(true);
   const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [startedAtLabel] = useState(() =>
@@ -219,7 +222,11 @@ export function SessionOverlay({
   }, []);
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      const fs = Boolean(document.fullscreenElement);
+      setIsFullscreen(fs);
+      setToolbarExpanded(!fs);
+    };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
@@ -301,8 +308,20 @@ export function SessionOverlay({
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-obsidian">
       {/* Floating Telemetry HUD Pill */}
-      <div className="pointer-events-none fixed left-0 right-0 top-4 z-50 flex justify-center px-4">
-        <div className="glass-pill pointer-events-auto flex flex-wrap items-center gap-3 rounded-full px-4 py-2 text-xs">
+      <div className={`pointer-events-none fixed left-0 right-0 z-50 flex justify-center px-4 ${isFullscreen ? 'top-2' : 'top-4'}`}>
+        {isFullscreen && !toolbarExpanded ? (
+          <button
+            onClick={() => setToolbarExpanded(true)}
+            className="glass-pill pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg transition hover:bg-white/15"
+            title="Show session tools"
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+            <span>Tools</span>
+            <span className="font-mono text-[#7DD3FC]">{formatDuration(elapsedSeconds)}</span>
+            <ChevronDown className="h-3.5 w-3.5 text-slate-300" />
+          </button>
+        ) : (
+        <div className="glass-pill pointer-events-auto flex flex-wrap items-center gap-2.5 rounded-full px-4 py-2 text-xs">
           <span className="flex items-center gap-1.5 font-semibold text-white">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
             {device.name}
@@ -325,29 +344,30 @@ export function SessionOverlay({
               : 'Connecting…'}
           </span>
           <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-200 sm:inline">
-            {permissions.controlInput ? 'Mouse & Keyboard On' : 'View Only'}
+            {permissions.controlInput ? 'Control On' : 'View Only'}
           </span>
           <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-            <Lock className="h-3 w-3" /> E2EE
+            <Lock className="h-3 w-3" /> Private
           </span>
 
           <span className="h-3.5 w-px bg-white/15" />
 
           <button
             onClick={() => onTogglePermission('privacyCurtain')}
-            title="Toggle Privacy Curtain"
-            className={`rounded-full p-1.5 transition ${
+            title="Hide host screen (Privacy Curtain)"
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
               permissions.privacyCurtain
                 ? 'bg-violetGlow/30 text-violetGlow'
                 : 'text-slate-300 hover:bg-white/10'
             }`}
           >
             <EyeOff className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Hide Screen</span>
           </button>
           <button
             onClick={() => onTogglePermission('audioStream')}
             title="Toggle Audio"
-            className={`rounded-full p-1.5 transition ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
               permissions.audioStream
                 ? 'text-cyanGlow hover:bg-white/10'
                 : 'text-slate-500 hover:bg-white/10'
@@ -358,6 +378,7 @@ export function SessionOverlay({
             ) : (
               <VolumeX className="h-3.5 w-3.5" />
             )}
+            <span className="hidden md:inline">Audio</span>
           </button>
           {device.platform === 'android' && (
             <>
@@ -398,13 +419,14 @@ export function SessionOverlay({
           <button
             onClick={() => setShowDrawer((v) => !v)}
             title="Permissions & Settings"
-            className={`rounded-full p-1.5 transition ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
               showDrawer
                 ? 'bg-indigoGlow/30 text-indigoGlow'
                 : 'text-slate-300 hover:bg-white/10'
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Settings</span>
           </button>
           {role === 'viewer' && (
             <button
@@ -417,16 +439,27 @@ export function SessionOverlay({
               }`}
             >
               <Scan className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{fitMode === 'fill' ? 'Fill' : 'Fit'}</span>
+              <span>{fitMode === 'fill' ? 'Fill' : 'Fit'}</span>
             </button>
           )}
           <button
             onClick={() => void toggleFullscreen()}
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
           >
             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+            <span>{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
           </button>
+          {isFullscreen && (
+            <button
+              onClick={() => setToolbarExpanded(false)}
+              title="Collapse toolbar"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+            >
+              <ChevronUp className="h-3.5 w-3.5" />
+              <span>Hide</span>
+            </button>
+          )}
           <button
             onClick={onDisconnect}
             className="flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-1 font-medium text-rose-300 transition hover:bg-rose-500/35"
@@ -434,6 +467,7 @@ export function SessionOverlay({
             <PhoneOff className="h-3 w-3" /> End
           </button>
         </div>
+        )}
       </div>
 
       {/* Live Remote Viewport */}
