@@ -25,19 +25,25 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
     const tauri = (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
 
     if (tauri?.invoke) {
+      let progressTimer: number | null = null;
       try {
         setStage('downloading');
-        setProgress(35);
+        setProgress(15);
         setStatusMsg(`Downloading IntekDesk v${manifest.version}...`);
+        progressTimer = window.setInterval(() => {
+          setProgress((prev) => (prev < 80 ? prev + Math.max(1, Math.round((80 - prev) * 0.14)) : prev));
+        }, 350);
         await tauri.invoke('download_windows_update', { url: installerUrl });
+        if (progressTimer !== null) window.clearInterval(progressTimer);
         setStage('verifying');
-        setProgress(85);
+        setProgress(88);
         setStatusMsg(`Installing IntekDesk v${manifest.version} & restarting...`);
         await new Promise((r) => setTimeout(r, 250));
-        setProgress(95);
+        setProgress(96);
         await tauri.invoke('launch_windows_update');
         return;
       } catch (err) {
+        if (progressTimer !== null) window.clearInterval(progressTimer);
         setStage('error');
         setProgress(0);
         setStatusMsg(`Update failed: ${err instanceof Error ? err.message : String(err)}`);

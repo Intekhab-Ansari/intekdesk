@@ -1,16 +1,16 @@
 {
-  "version": "0.2.32",
+  "version": "0.2.33",
   "releaseDate": "2026-12-29",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.32",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.33",
   "notes": [
-    "IntekDesk v0.2.32 — Adds direct IntekDesk Website and 'Explore more helpful tools from IntekCT' links in the app sidebar."
+    "IntekDesk v0.2.33 — Smooth live download progress animation during in-app updates (15% → 80% → 88% → 96%) instead of pausing at 35%."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.32/IntekDesk_0.2.32_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.32",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.32/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.32/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.32"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.33/IntekDesk_0.2.33_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.33",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.33/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.33/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.33"
   }
 }
