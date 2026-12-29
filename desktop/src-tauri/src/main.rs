@@ -1,7 +1,33 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use intekdesk_core::{inject_input, lock_workstation, primary_screen_size, DeviceIdentity, InputEvent};
+use intekdesk_core::{
+    capture_primary_screen, downscale_bgra, inject_input, lock_workstation, primary_screen_size,
+    DeviceIdentity, InputEvent,
+};
 use serde::Serialize;
+
+#[derive(Serialize)]
+struct CapturedJpeg {
+    w: u32,
+    h: u32,
+    jpeg: String,
+}
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as usize;
+        let b1 = *chunk.get(1).unwrap_or(&0) as usize;
+        let b2 = *chunk.get(2).unwrap_or(&0) as usize;
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[(triple >> 18) & 0x3F] as char);
+        out.push(TABLE[(triple >> 12) & 0x3F] as char);
+        out.push(if chunk.len() > 1 { TABLE[(triple >> 6) & 0x3F] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[triple & 0x3F] as char } else { '=' });
+    }
+    out
+}
 
 #[derive(Serialize)]
 struct LocalDeviceInfo {
@@ -35,6 +61,31 @@ fn get_local_device_info() -> LocalDeviceInfo {
 #[tauri::command]
 fn lock_local_device() -> Result<(), String> {
     lock_workstation().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn capture_screen_jpeg(max_width: Option<u32>, quality: Option<u8>) -> Result<CapturedJpeg, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let frame = capture_primary_screen().map_err(|e| e.to_string())?;
+        let max_w = max_width.unwrap_or(1920).max(320);
+        let out_frame = downscale_bgra(&frame, max_w);
+        let w = out_frame.width;
+        let h = out_frame.height;
+
+        let mut jpg = Vec::with_capacity((w * h / 8) as usize);
+        let encoder = jpeg_encoder::Encoder::new(&mut jpg, quality.unwrap_or(86));
+        encoder
+            .encode(&out_frame.bgra, w as u16, h as u16, jpeg_encoder::ColorType::Bgra)
+            .map_err(|e| format!("JPEG encode failed: {e}"))?;
+
+        Ok(CapturedJpeg {
+            w,
+            h,
+            jpeg: encode_base64(&jpg),
+        })
+    })
+    .await
+    .map_err(|e| format!("Capture task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -164,6 +215,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,
             lock_local_device,
+            capture_screen_jpeg,
             inject_remote_input,
             get_app_version,
             download_windows_update,

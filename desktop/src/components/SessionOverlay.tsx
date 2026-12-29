@@ -39,6 +39,7 @@ export function SessionOverlay({
   const [showDrawer, setShowDrawer] = useState(false);
   const [showKeyMapper, setShowKeyMapper] = useState(role === 'viewer' && device.platform === 'android');
   const [hostSharing, setHostSharing] = useState(false);
+  const [hostMode, setHostMode] = useState<'native' | 'browser' | null>(null);
   const [hostError, setHostError] = useState<string | null>(null);
   const [hostStats, setHostStats] = useState<{ sent: number; lastKb: number }>({ sent: 0, lastKb: 0 });
   const hostVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -51,6 +52,20 @@ export function SessionOverlay({
 
   const startHostCapture = async () => {
     setHostError(null);
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+        };
+      }
+    ).__TAURI_INTERNALS__;
+
+    if (tauri?.invoke) {
+      setHostMode('native');
+      setHostSharing(true);
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: {
@@ -65,6 +80,7 @@ export function SessionOverlay({
         surfaceSwitching: 'exclude',
       } as DisplayMediaStreamOptions);
       hostStreamRef.current = stream;
+      setHostMode('browser');
       setHostSharing(true);
       if (hostVideoRef.current) {
         hostVideoRef.current.srcObject = stream;
@@ -72,6 +88,7 @@ export function SessionOverlay({
       }
       stream.getVideoTracks()[0]?.addEventListener('ended', () => {
         setHostSharing(false);
+        setHostMode(null);
         onDisconnect();
       });
     } catch (err) {
@@ -80,20 +97,87 @@ export function SessionOverlay({
   };
 
   useEffect(() => {
+    if (role !== 'host') return;
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+        };
+      }
+    ).__TAURI_INTERNALS__;
+    if (tauri?.invoke && !hostSharing) {
+      setHostMode('native');
+      setHostSharing(true);
+    }
+  }, [role]);
+
+  useEffect(() => {
     if (role !== 'host' || !hostSharing) return;
+
+    if (hostMode === 'native') {
+      let stopped = false;
+      const tauri = (
+        window as unknown as {
+          __TAURI_INTERNALS__?: {
+            invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+          };
+        }
+      ).__TAURI_INTERNALS__;
+
+      const loop = async () => {
+        while (!stopped) {
+          const started = performance.now();
+          try {
+            const frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
+              'capture_screen_jpeg',
+              { maxWidth: 1920, quality: 86 }
+            );
+            if (!stopped && frame?.jpeg) {
+              const sentOk = onSendControlRef.current({
+                kind: 'frame',
+                w: frame.w,
+                h: frame.h,
+                jpeg: frame.jpeg,
+              });
+              if (sentOk !== false) {
+                setHostStats((prev) => ({
+                  sent: prev.sent + 1,
+                  lastKb: Math.max(1, Math.round(frame.jpeg.length / 1024)),
+                }));
+              }
+            }
+          } catch (err) {
+            if (!stopped) {
+              setHostError(err instanceof Error ? err.message : String(err));
+              setHostSharing(false);
+              break;
+            }
+          }
+          const elapsed = performance.now() - started;
+          const waitMs = Math.max(16, 80 - elapsed);
+          await new Promise((r) => setTimeout(r, waitMs));
+        }
+      };
+
+      void loop();
+      return () => {
+        stopped = true;
+      };
+    }
+
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const timer = window.setInterval(() => {
       const video = hostVideoRef.current;
       if (!video || !ctx || video.videoWidth <= 0 || video.videoHeight <= 0) return;
-      const targetW = Math.min(1440, video.videoWidth);
+      const targetW = Math.min(1920, video.videoWidth);
       const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       ctx.drawImage(video, 0, 0, targetW, targetH);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
       const idx = dataUrl.indexOf(',');
       if (idx > 0) {
         const b64 = dataUrl.slice(idx + 1);
@@ -115,7 +199,7 @@ export function SessionOverlay({
     return () => {
       window.clearInterval(timer);
     };
-  }, [role, hostSharing]);
+  }, [role, hostSharing, hostMode]);
 
   useEffect(() => {
     return () => {
@@ -245,9 +329,9 @@ export function SessionOverlay({
       </div>
 
       {/* Live Remote Viewport */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-6 pt-20">
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-2 pt-16">
         <div
-          className={`relative flex h-full w-full max-w-6xl items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-surface via-obsidian to-panel shadow-2xl ${
+          className={`relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-surface via-obsidian to-panel shadow-2xl ${
             permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''
           }`}
         >
@@ -370,7 +454,7 @@ export function SessionOverlay({
                 e.preventDefault();
                 onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
               }}
-              className="max-h-full max-w-full touch-none cursor-crosshair select-none rounded-xl object-contain shadow-2xl outline-none"
+              className="h-full w-full touch-none cursor-default select-none rounded-xl object-contain shadow-2xl outline-none"
             />
           ) : (
             <div className="text-center">

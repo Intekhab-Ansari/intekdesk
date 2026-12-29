@@ -320,7 +320,7 @@ export function useRelayClient(
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         return false;
       }
-      if (payload.kind === 'frame' && ws.bufferedAmount > 256 * 1024) {
+      if (payload.kind === 'frame' && ws.bufferedAmount > 512 * 1024) {
         return false;
       }
       return sendJson({
