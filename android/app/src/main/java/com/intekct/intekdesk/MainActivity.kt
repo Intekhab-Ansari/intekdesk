@@ -49,14 +49,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -281,6 +286,14 @@ private fun IntekDeskApp() {
             }
         )
     }
+    var myDeviceName by remember {
+        val defaultName = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android Phone"
+        mutableStateOf(
+            prefs.getString("device_name", null) ?: defaultName.also {
+                prefs.edit().putString("device_name", it).apply()
+            }
+        )
+    }
     var serverAddr by remember {
         val saved = prefs.getString("server_addr", null)
         val migrated = prefs.getBoolean("relay_migrated_v2", false)
@@ -300,7 +313,7 @@ private fun IntekDeskApp() {
         }
     }
     var targetId by remember { mutableStateOf("") }
-    var statusText by remember { mutableStateOf("Connecting to relay…") }
+    var statusText by remember { mutableStateOf("Connecting to server…") }
     var statusColor by remember { mutableStateOf(IntekSlate) }
     var isBusy by remember { mutableStateOf(false) }
     var activeSessionPeer by remember { mutableStateOf<String?>(null) }
@@ -609,9 +622,9 @@ private fun IntekDeskApp() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val items = listOf(
-                            Triple(0, "Devices", Icons.Rounded.Devices),
+                            Triple(0, "Home", Icons.Rounded.Devices),
                             Triple(1, "Control", Icons.Rounded.SettingsRemote),
-                            Triple(2, "Security", Icons.Rounded.Security)
+                            Triple(2, "Privacy", Icons.Rounded.Security)
                         )
                         items.forEach { (index, label, icon) ->
                             val selected = selectedTab == index
@@ -724,6 +737,11 @@ private fun IntekDeskApp() {
                     when (currentTab) {
                         0 -> DevicesTab(
                             myDeviceId = myDeviceId,
+                            myDeviceName = myDeviceName,
+                            onNameChange = { nextName ->
+                                myDeviceName = nextName
+                                prefs.edit().putString("device_name", nextName).apply()
+                            },
                             onRotateId = {
                                 val next = generateLocalId()
                                 myDeviceId = next
@@ -749,19 +767,19 @@ private fun IntekDeskApp() {
                                 if (clean.isNotEmpty()) {
                                     val sender = relaySender
                                     if (sender == null) {
-                                        statusText = "Relay offline ($serverAddr)"
+                                        statusText = "Offline — Check Internet"
                                         statusColor = IntekRed
                                     } else {
                                         val sas = clean.replace("-", "").take(6)
                                         isBusy = true
-                                        statusText = "Waiting for $clean to accept…"
+                                        statusText = "Waiting for $clean to allow…"
                                         statusColor = IntekRoyalBlue
                                         appScope.launch(Dispatchers.IO) {
                                             val req = JSONObject()
                                                 .put("type", "ConnectRequest")
                                                 .put("from_id", myDeviceId)
                                                 .put("to_id", clean)
-                                                .put("from_name", "Android ($myDeviceId)")
+                                                .put("from_name", myDeviceName.ifBlank { "Android ($myDeviceId)" })
                                                 .put("sas_code", sas)
                                             sender(req.toString())
                                         }
@@ -816,15 +834,15 @@ private fun IntekDeskApp() {
             containerColor = IntekSurface,
             titleContentColor = Color.White,
             textContentColor = IntekSlate,
-            title = { Text("Incoming Connection Request", fontWeight = FontWeight.Bold) },
+            title = { Text("Someone Wants to Connect", fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("${req.fromName} wants to connect to this device.", color = Color.White)
+                    Text("${req.fromName} wants to view and control your screen.", color = Color.White)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Caller ID: ${req.fromId}", fontFamily = FontFamily.Monospace, color = IntekRoyalBlue)
+                    Text("Device ID: ${req.fromId}", fontFamily = FontFamily.Monospace, color = IntekCyan)
                     if (formattedSas.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Verification Code: $formattedSas", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = IntekGreen)
+                        Text("Security Code: $formattedSas", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = IntekGreen)
                     }
                 }
             },
@@ -850,7 +868,7 @@ private fun IntekDeskApp() {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = IntekGreen)
                 ) {
-                    Text("Accept", color = IntekNavy, fontWeight = FontWeight.Bold)
+                    Text("Allow & Share", color = IntekNavy, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -871,7 +889,7 @@ private fun IntekDeskApp() {
                         }
                     }
                 ) {
-                    Text("Reject", color = IntekRed, fontWeight = FontWeight.SemiBold)
+                    Text("Decline", color = IntekRed, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -974,7 +992,7 @@ private fun AppHeader(latestVersion: String?, latestUrl: String) {
             ) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = IntekGreen, modifier = Modifier.size(12.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("E2EE", color = IntekGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Private", color = IntekGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -1050,6 +1068,8 @@ private fun AppHeader(latestVersion: String?, latestUrl: String) {
 @Composable
 private fun DevicesTab(
     myDeviceId: String,
+    myDeviceName: String,
+    onNameChange: (String) -> Unit,
     onRotateId: () -> Unit,
     serverAddr: String,
     onServerChange: (String) -> Unit,
@@ -1065,6 +1085,8 @@ private fun DevicesTab(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
+    var editingName by remember { mutableStateOf(false) }
+    var showServerSettings by remember { mutableStateOf(false) }
     var touchControlEnabled by remember { mutableStateOf(IntekDeskAccessibilityService.instance != null) }
 
     DisposableEffect(lifecycleOwner) {
@@ -1081,7 +1103,7 @@ private fun DevicesTab(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.5f), RoundedCornerShape(20.dp)),
+            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         color = IntekSurfaceAlt
     ) {
@@ -1092,7 +1114,7 @@ private fun DevicesTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "THIS DEVICE ID",
+                    text = "YOUR DEVICE ID",
                     color = IntekSlate,
                     fontSize = 11.sp,
                     letterSpacing = 1.4.sp,
@@ -1101,7 +1123,7 @@ private fun DevicesTab(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(IntekSurfaceAlt)
+                        .background(IntekSurface)
                         .border(1.dp, IntekBorder, RoundedCornerShape(8.dp))
                         .clickable { onRotateId() }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -1109,13 +1131,13 @@ private fun DevicesTab(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Change Device ID",
+                        contentDescription = "New Device ID",
                         tint = Color.White,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "Change ID",
+                        text = "New ID",
                         color = Color.White,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -1156,6 +1178,56 @@ private fun DevicesTab(
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(IntekSurface.copy(alpha = 0.7f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = null,
+                        tint = IntekCyan,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    if (editingName) {
+                        OutlinedTextField(
+                            value = myDeviceName,
+                            onValueChange = onNameChange,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = IntekRoyalBlue,
+                                unfocusedBorderColor = IntekBorder,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                            )
+                        )
+                    } else {
+                        Text(
+                            text = myDeviceName,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (editingName) "Save" else "Edit Name",
+                    color = IntekCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { editingName = !editingName }
+                )
+            }
         }
     }
 
@@ -1168,27 +1240,27 @@ private fun DevicesTab(
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .border(1.dp, IntekBorder, RoundedCornerShape(14.dp)),
+                .border(1.dp, IntekGreen.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
             shape = RoundedCornerShape(14.dp),
             color = IntekSurface
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
-                Text("TRANSPORT", color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                Text("CONNECTION", color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
                 Spacer(modifier = Modifier.height(2.dp))
-                Text("Direct P2P / Relay", color = IntekGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Fast & Encrypted", color = IntekGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .border(1.dp, IntekBorder, RoundedCornerShape(14.dp)),
+                .border(1.dp, IntekRoyalBlue.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
             shape = RoundedCornerShape(14.dp),
             color = IntekSurface
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text("SESSION LIMIT", color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
                 Spacer(modifier = Modifier.height(2.dp))
-                Text("Unlimited", color = IntekRoyalBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Free & Unlimited", color = IntekCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1252,23 +1324,38 @@ private fun DevicesTab(
         color = IntekSurface
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Quick Connect", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Connect to Friend", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (showServerSettings) "Hide Server" else "Server Settings",
+                    color = IntekCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { showServerSettings = !showServerSettings }
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedTextField(
-                value = serverAddr,
-                onValueChange = onServerChange,
-                label = { Text("Relay Server (host:port)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = IntekRoyalBlue,
-                    unfocusedBorderColor = IntekBorder,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
+            if (showServerSettings) {
+                OutlinedTextField(
+                    value = serverAddr,
+                    onValueChange = onServerChange,
+                    label = { Text("Connection Server") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = IntekRoyalBlue,
+                        unfocusedBorderColor = IntekBorder,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                    )
                 )
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             OutlinedTextField(
                 value = targetId,
@@ -1276,7 +1363,7 @@ private fun DevicesTab(
                     val digits = raw.filter { it.isDigit() }.take(9)
                     onTargetChange(digits.chunked(3).joinToString(" "))
                 },
-                label = { Text("Remote Device ID") },
+                label = { Text("Friend's 9-digit ID") },
                 placeholder = { Text("e.g. 390 553 704") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -1296,7 +1383,7 @@ private fun DevicesTab(
                     if (targetId.isNotBlank()) {
                         onLaunchStream(targetId)
                     } else {
-                        onStatusUpdate("Connecting to $serverAddr...", IntekRoyalBlue, true)
+                        onStatusUpdate("Checking connection...", IntekRoyalBlue, true)
                         scope.launch {
                             val res = testRelayConnection(serverAddr.trim(), myDeviceId, targetId.trim())
                             onStatusUpdate(res.first, if (res.second) IntekGreen else IntekRed, false)
@@ -1311,9 +1398,9 @@ private fun DevicesTab(
             ) {
                 Text(
                     text = when {
-                        isBusy -> "Waiting for Accept…"
-                        targetId.isNotBlank() -> "Request Connection"
-                        else -> "Connect to Relay"
+                        isBusy -> "Waiting for Allow…"
+                        targetId.isNotBlank() -> "Connect Now"
+                        else -> "Check Connection"
                     },
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
@@ -1372,6 +1459,85 @@ private fun DevicesTab(
                     Text(peer.latency, color = IntekGreen, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                     Text(peer.mode, color = IntekRoyalBlue, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        IntekRoyalBlue.copy(alpha = 0.22f),
+                        Color(0xFF6366F1).copy(alpha = 0.18f),
+                        IntekCyan.copy(alpha = 0.16f)
+                    )
+                )
+            )
+            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .clickable {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://intekdesk.vercel.app/"))
+                        )
+                    }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(IntekRoyalBlue.copy(alpha = 0.25f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Language, contentDescription = null, tint = IntekCyan, modifier = Modifier.size(18.dp))
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("IntekDesk Website", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Downloads, guides & updates", color = IntekSlate, fontSize = 11.sp)
+                }
+                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = IntekSlate, modifier = Modifier.size(16.dp))
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .clickable {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://intek-ct-technology.vercel.app/"))
+                        )
+                    }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(IntekCyan.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = IntekCyan, modifier = Modifier.size(18.dp))
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Explore More Tools", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Helpful apps by IntekCT", color = IntekCyan, fontSize = 11.sp)
+                }
+                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = IntekCyan, modifier = Modifier.size(16.dp))
             }
         }
     }

@@ -1,16 +1,16 @@
 {
-  "version": "0.2.34",
+  "version": "0.2.35",
   "releaseDate": "2026-12-29",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.34",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.35",
   "notes": [
-    "IntekDesk v0.2.34 — Richer colours, gradients, and icon-badged IntekDesk & IntekCT tools cards in the app."
+    "IntekDesk v0.2.35 — Updates Android mobile app with colourful IntekDesk & IntekCT cards, editable Device Name, and easy everyday labels."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.34/IntekDesk_0.2.34_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.34",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.34/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.34/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.34"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.35/IntekDesk_0.2.35_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.35",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.35/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.35/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.35"
   }
 }
