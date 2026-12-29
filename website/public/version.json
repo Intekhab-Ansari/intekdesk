@@ -1,18 +1,18 @@
 {
-  "version": "0.2.21",
-  "releaseDate": "2026-12-28",
+  "version": "0.2.22",
+  "releaseDate": "2026-12-29",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.21",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.22",
   "notes": [
-    "IntekDesk v0.2.21 — Keeps cloud relay WebSocket alive with 20s Ping/Pong heartbeat and 55s stale-socket auto-reconnect.",
-    "Auto-migrates intekhab-relay.onrender.com typo to wss://intekdesk-relay.onrender.com.",
-    "Fixes in-app version manifest so all installed devices see the update immediately."
+    "IntekDesk v0.2.22 — Real 1-click in-app silent updater & auto-relaunch on Windows.",
+    "Reads real compiled binary version from Tauri so update banner never gets stuck after updating.",
+    "Includes 20s cloud relay Ping/Pong keepalive and typo auto-migration."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.21/IntekDesk_0.2.21_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.21",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.21/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.21/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.21"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.22/IntekDesk_0.2.22_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.22",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.22/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.22/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.22"
   }
 }

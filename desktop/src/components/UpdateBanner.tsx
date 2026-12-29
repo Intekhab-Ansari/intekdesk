@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { CheckCircle2, ChevronDown, Download, RotateCw, Sparkles, X } from 'lucide-react';
-import { APPLIED_VERSION_KEY, getInstalledVersion, UpdateManifest } from '../config/appMeta';
+import { getInstalledVersion, UpdateManifest } from '../config/appMeta';
+
+type TauriInternals = {
+  invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+};
 
 interface UpdateBannerProps {
   manifest: UpdateManifest;
   onDismiss: () => void;
 }
 
-type InstallStage = 'idle' | 'downloading' | 'verifying' | 'ready';
+type InstallStage = 'idle' | 'downloading' | 'verifying' | 'ready' | 'error';
 
 export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
   const [showNotes, setShowNotes] = useState(false);
@@ -16,8 +20,28 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
   const [statusMsg, setStatusMsg] = useState('');
 
   const startInAppUpdate = async () => {
-    if (stage !== 'idle') return;
+    if (stage !== 'idle' && stage !== 'error') return;
     const installerUrl = manifest.platforms?.windows || manifest.downloadUrl;
+    const tauri = (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
+
+    if (tauri?.invoke) {
+      try {
+        setStage('downloading');
+        setProgress(35);
+        setStatusMsg(`Downloading & installing IntekDesk v${manifest.version}...`);
+        await tauri.invoke('install_windows_update', { url: installerUrl });
+        setStage('verifying');
+        setProgress(90);
+        setStatusMsg('Restarting IntekDesk to finish update...');
+        return;
+      } catch (err) {
+        setStage('error');
+        setProgress(0);
+        setStatusMsg(`Update failed: ${err instanceof Error ? err.message : String(err)}`);
+        return;
+      }
+    }
+
     setStage('downloading');
     setProgress(25);
     setStatusMsg(`Downloading IntekDesk v${manifest.version} installer...`);
@@ -89,13 +113,13 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
             </button>
           )}
 
-          {stage === 'idle' && (
+          {(stage === 'idle' || stage === 'error') && (
             <button
               onClick={() => void startInAppUpdate()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A7AFF] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E88FF]"
             >
               <Download className="h-3.5 w-3.5" />
-              Update Now
+              {stage === 'error' ? 'Retry Update' : 'Update Now'}
             </button>
           )}
 

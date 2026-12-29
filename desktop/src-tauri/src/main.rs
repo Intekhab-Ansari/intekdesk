@@ -37,11 +37,62 @@ fn lock_local_device() -> Result<(), String> {
     lock_workstation().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[tauri::command]
+async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/Intekhab-Ansari/intekdesk/releases/download/") {
+        return Err("Untrusted update URL".to_string());
+    }
+
+    let temp_installer = std::env::temp_dir().join("IntekDesk_update_setup.exe");
+    let installer_str = temp_installer.to_string_lossy().to_string();
+
+    let status = tauri::async_runtime::spawn_blocking(move || {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new("curl.exe")
+            .args(["-L", "-f", "--silent", "--show-error", "-o", &installer_str, &url])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+    })
+    .await
+    .map_err(|e| format!("Download task failed: {e}"))?
+    .map_err(|e| format!("Failed to run curl.exe: {e}"))?;
+
+    if !status.success() {
+        return Err(format!("Installer download failed (exit {status})"));
+    }
+
+    let script = format!(
+        "Start-Sleep -Seconds 1; Start-Process -FilePath '{}' -ArgumentList '/S' -Wait; $exe = Join-Path $env:LOCALAPPDATA 'IntekDesk\\intekdesk-desktop-app.exe'; if (Test-Path $exe) {{ Start-Process -FilePath $exe }}",
+        temp_installer.to_string_lossy().replace('\'', "''")
+    );
+
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Failed to launch installer: {e}"))?;
+    }
+
+    app.exit(0);
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,
-            lock_local_device
+            lock_local_device,
+            get_app_version,
+            install_windows_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running IntekDesk desktop app");

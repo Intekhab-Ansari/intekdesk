@@ -2,10 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   compareVersions,
   getInstalledVersion,
+  setRuntimeAppVersion,
   UPDATE_CHECK_INTERVAL_MS,
   UPDATE_MANIFEST_URL,
   UpdateManifest,
 } from '../config/appMeta';
+
+type TauriInternals = {
+  invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+};
 
 const DISMISSED_KEY = 'intekdesk_dismissed_update_version';
 
@@ -19,6 +24,16 @@ export function useUpdateCheck() {
   const checkForUpdates = useCallback(async (manual = false) => {
     setStatus('checking');
     try {
+      const tauri = (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
+      if (tauri?.invoke) {
+        try {
+          const realVer = await tauri.invoke<string>('get_app_version');
+          if (realVer) setRuntimeAppVersion(realVer);
+        } catch {
+          // ignore if running outside Tauri
+        }
+      }
+
       const response = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, {
         cache: 'no-store',
       });
