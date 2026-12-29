@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   Copy,
+  ExternalLink,
   Globe,
   Laptop,
   Lock,
@@ -407,6 +408,26 @@ export default function App() {
             <p className="mt-1">
               No time limits or ads. Your screen stays private between you and your friend.
             </p>
+          </div>
+          <div className="rounded-xl border border-[#0A7AFF]/25 bg-[#0A7AFF]/5 p-3 text-xs">
+            <a
+              href="https://intekdesk.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between font-medium text-slate-200 transition hover:text-[#60A5FA]"
+            >
+              <span>IntekDesk Website</span>
+              <ExternalLink className="h-3.5 w-3.5 text-[#5BA8FF]" />
+            </a>
+            <a
+              href="https://intek-ct-technology.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 flex items-center justify-between border-t border-white/10 pt-2 font-medium text-[#5BA8FF] transition hover:text-white"
+            >
+              <span>Explore more helpful tools from IntekCT</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+            </a>
           </div>
           <button
             onClick={() => void checkForUpdates(true)}
