@@ -1,17 +1,17 @@
 {
-  "version": "0.2.26",
+  "version": "0.2.27",
   "releaseDate": "2026-12-29",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.26",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.27",
   "notes": [
-    "IntekDesk v0.2.26 — Permanent fix for 1-click silent in-app updater (cmd.exe updater script without invalid CREATE_NO_WINDOW|DETACHED_PROCESS flag combination).",
+    "IntekDesk v0.2.27 — Hardens 1-click silent updater using current_exe(), CREATE_NEW_PROCESS_GROUP, explorer.exe relaunch, and %TEMP%\\intekdesk_updater.log.",
     "Includes WebView2 capture decoding fix, WS backpressure guard, and live sent-frame counter."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.26/IntekDesk_0.2.26_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.26",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.26/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.26/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.26"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.27/IntekDesk_0.2.27_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.27",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.27/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.27/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.27"
   }
 }

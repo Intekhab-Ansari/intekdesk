@@ -79,24 +79,31 @@ fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
     }
 
     let cmd_path = temp_dir.join("intekdesk_apply_update.cmd");
-    let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
-    let app_exe = std::path::PathBuf::from(&local_app)
-        .join("IntekDesk")
-        .join("intekdesk-desktop-app.exe");
+    let log_path = temp_dir.join("intekdesk_updater.log");
+    let app_exe = std::env::current_exe().unwrap_or_else(|_| {
+        let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
+        std::path::PathBuf::from(&local_app)
+            .join("IntekDesk")
+            .join("intekdesk-desktop-app.exe")
+    });
+    let pid = std::process::id();
 
     let bat = format!(
-        "@echo off\r\ntimeout /t 2 /nobreak >nul\r\ntaskkill /F /IM intekdesk-desktop-app.exe >nul 2>&1\r\ntimeout /t 1 /nobreak >nul\r\n\"{}\" /S\r\nstart \"\" \"{}\"\r\n",
-        installer.to_string_lossy(),
-        app_exe.to_string_lossy()
+        "@echo off\r\necho [%DATE% %TIME%] Updater started for PID {pid} > \"{log}\"\r\ntimeout /t 2 /nobreak >nul\r\ntaskkill /F /PID {pid} >nul 2>&1\r\ntaskkill /F /IM intekdesk-desktop-app.exe >nul 2>&1\r\ntimeout /t 1 /nobreak >nul\r\necho [%DATE% %TIME%] Running silent installer... >> \"{log}\"\r\n\"{inst}\" /S >> \"{log}\" 2>&1\r\necho [%DATE% %TIME%] Installer exit=%ERRORLEVEL%, relaunching {exe} >> \"{log}\"\r\nexplorer.exe \"{exe}\"\r\n",
+        pid = pid,
+        log = log_path.to_string_lossy(),
+        inst = installer.to_string_lossy(),
+        exe = app_exe.to_string_lossy()
     );
     std::fs::write(&cmd_path, bat).map_err(|e| format!("Failed to write updater script: {e}"))?;
 
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x00000200;
         std::process::Command::new("cmd.exe")
             .args(["/C", &cmd_path.to_string_lossy().to_string()])
-            .creation_flags(CREATE_NO_WINDOW)
+            .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
             .spawn()
             .map_err(|e| format!("Failed to launch updater: {e}"))?;
     }
