@@ -1,17 +1,17 @@
 {
-  "version": "0.2.29",
+  "version": "0.2.30",
   "releaseDate": "2026-12-29",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.29",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.30",
   "notes": [
-    "IntekDesk v0.2.29 — Direct native Entire Screen capture (zero browser picker popup!) in 1080p HD (JPEG 0.86).",
-    "Expands remote screen viewport to near edge-to-edge and replaces crosshair (+) cursor with clean arrow cursor."
+    "IntekDesk v0.2.30 — Pixel-accurate mouse pointing across object-contain letterbox bars.",
+    "Global keyboard capture (including Arrow/Nav extended keys), Fullscreen toggle button, and removes WASD/SPC/LMB overlay."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.29/IntekDesk_0.2.29_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.29",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.29/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.29/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.29"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.30/IntekDesk_0.2.30_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.30",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.30/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.30/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.30"
   }
 }

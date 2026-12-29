@@ -6,6 +6,8 @@ import {
   Home,
   Layers,
   Lock,
+  Maximize2,
+  Minimize2,
   Monitor,
   MousePointer2,
   PhoneOff,
@@ -37,7 +39,8 @@ export function SessionOverlay({
   onDisconnect,
 }: SessionOverlayProps) {
   const [showDrawer, setShowDrawer] = useState(false);
-  const [showKeyMapper, setShowKeyMapper] = useState(role === 'viewer' && device.platform === 'android');
+  const [showKeyMapper, setShowKeyMapper] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [hostSharing, setHostSharing] = useState(false);
   const [hostMode, setHostMode] = useState<'native' | 'browser' | null>(null);
   const [hostError, setHostError] = useState<string | null>(null);
@@ -208,13 +211,63 @@ export function SessionOverlay({
     };
   }, []);
 
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    if (role !== 'viewer' || !permissions.controlInput) return;
+    const isEditable = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditable(e.target)) return;
+      e.preventDefault();
+      onSendControlRef.current({ kind: 'key_down', keycode: e.keyCode });
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (isEditable(e.target)) return;
+      e.preventDefault();
+      onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [role, permissions.controlInput]);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // ignore fullscreen errors
+    }
+  };
+
   const getNormalizedPoint = (clientX: number, clientY: number) => {
     const el = imgRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const nx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    const ny = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+    const natW = el.naturalWidth || remoteFrame?.width || rect.width;
+    const natH = el.naturalHeight || remoteFrame?.height || rect.height;
+    const scale = Math.min(rect.width / natW, rect.height / natH);
+    const renderW = natW * scale;
+    const renderH = natH * scale;
+    const offsetX = rect.left + (rect.width - renderW) / 2;
+    const offsetY = rect.top + (rect.height - renderH) / 2;
+    const nx = Math.min(1, Math.max(0, (clientX - offsetX) / renderW));
+    const ny = Math.min(1, Math.max(0, (clientY - offsetY) / renderH));
     return { nx, ny };
   };
 
@@ -320,6 +373,13 @@ export function SessionOverlay({
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </button>
           <button
+            onClick={() => void toggleFullscreen()}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </button>
+          <button
             onClick={onDisconnect}
             className="flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-1 font-medium text-rose-300 transition hover:bg-rose-500/35"
           >
@@ -329,11 +389,11 @@ export function SessionOverlay({
       </div>
 
       {/* Live Remote Viewport */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-2 pt-16">
+      <div className={`relative flex flex-1 items-center justify-center overflow-hidden ${isFullscreen ? 'p-0' : 'p-1 pt-14'}`}>
         <div
-          className={`relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-surface via-obsidian to-panel shadow-2xl ${
-            permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''
-          }`}
+          className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-obsidian ${
+            isFullscreen ? '' : 'rounded-xl border border-white/10 shadow-2xl'
+          } ${permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''}`}
         >
           {role === 'host' ? (
             <div className="relative flex flex-col items-center justify-center p-6 text-center">

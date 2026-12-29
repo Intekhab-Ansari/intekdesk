@@ -29,6 +29,7 @@ const MOUSEEVENTF_MIDDLEUP: u32 = 0x0040;
 const MOUSEEVENTF_WHEEL: u32 = 0x0800;
 const MOUSEEVENTF_HWHEEL: u32 = 0x01000;
 
+const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
 const KEYEVENTF_KEYUP: u32 = 0x0002;
 
 #[repr(C)]
@@ -244,13 +245,18 @@ fn send_mouse_flag(flags: u32, mouse_data: u32) -> Result<(), PlatformError> {
 }
 
 fn send_key(vk: u16, up: bool) -> Result<(), PlatformError> {
+    let extended = matches!(vk, 0x21..=0x2E | 0x5B | 0x5C | 0x6F | 0xA3 | 0xA5);
+    let mut flags = if up { KEYEVENTF_KEYUP } else { 0 };
+    if extended {
+        flags |= KEYEVENTF_EXTENDEDKEY;
+    }
     let input = Input {
         input_type: INPUT_KEYBOARD,
         data: InputUnion {
             ki: KeybdInput {
                 w_vk: vk,
                 w_scan: 0,
-                dw_flags: if up { KEYEVENTF_KEYUP } else { 0 },
+                dw_flags: flags,
                 time: 0,
                 dw_extra_info: 0,
             },
