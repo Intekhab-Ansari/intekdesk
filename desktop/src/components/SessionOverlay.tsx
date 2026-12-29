@@ -6,6 +6,7 @@ import {
   Clock,
   EyeOff,
   Gamepad2,
+  GripVertical,
   Home,
   Layers,
   Lock,
@@ -46,6 +47,14 @@ export function SessionOverlay({
   const [showKeyMapper, setShowKeyMapper] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(true);
+  const [hudOffset, setHudOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const hudDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
   const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [startedAtLabel] = useState(() =>
@@ -307,14 +316,40 @@ export function SessionOverlay({
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-obsidian">
-      {/* Floating Telemetry HUD Pill */}
-      <div className={`pointer-events-none fixed left-0 right-0 z-50 flex justify-center px-4 ${isFullscreen ? 'top-2' : 'top-4'}`}>
+      {/* Floating Telemetry HUD Pill (Draggable) */}
+      <div
+        className={`pointer-events-none fixed left-0 right-0 z-50 flex justify-center px-4 ${isFullscreen ? 'top-2' : 'top-4'}`}
+        style={{ transform: `translate(${hudOffset.x}px, ${hudOffset.y}px)` }}
+      >
         {isFullscreen && !toolbarExpanded ? (
           <button
-            onClick={() => setToolbarExpanded(true)}
-            className="glass-pill pointer-events-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg transition hover:bg-white/15"
-            title="Show session tools"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              hudDragRef.current = {
+                startX: e.clientX,
+                startY: e.clientY,
+                origX: hudOffset.x,
+                origY: hudOffset.y,
+                moved: false,
+              };
+            }}
+            onPointerMove={(e) => {
+              const d = hudDragRef.current;
+              if (!d) return;
+              const dx = e.clientX - d.startX;
+              const dy = e.clientY - d.startY;
+              if (Math.hypot(dx, dy) > 4) d.moved = true;
+              if (d.moved) setHudOffset({ x: d.origX + dx, y: d.origY + dy });
+            }}
+            onPointerUp={() => {
+              const wasMoved = hudDragRef.current?.moved;
+              hudDragRef.current = null;
+              if (!wasMoved) setToolbarExpanded(true);
+            }}
+            className="glass-pill pointer-events-auto inline-flex cursor-grab items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg transition hover:bg-white/15 active:cursor-grabbing"
+            title="Drag to move · Click to open tools"
           >
+            <GripVertical className="h-3.5 w-3.5 text-slate-400" />
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
             <span>Tools</span>
             <span className="font-mono text-[#7DD3FC]">{formatDuration(elapsedSeconds)}</span>
@@ -322,6 +357,33 @@ export function SessionOverlay({
           </button>
         ) : (
         <div className="glass-pill pointer-events-auto flex flex-wrap items-center gap-2.5 rounded-full px-4 py-2 text-xs">
+          <span
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              hudDragRef.current = {
+                startX: e.clientX,
+                startY: e.clientY,
+                origX: hudOffset.x,
+                origY: hudOffset.y,
+                moved: true,
+              };
+            }}
+            onPointerMove={(e) => {
+              const d = hudDragRef.current;
+              if (!d) return;
+              setHudOffset({
+                x: d.origX + (e.clientX - d.startX),
+                y: d.origY + (e.clientY - d.startY),
+              });
+            }}
+            onPointerUp={() => {
+              hudDragRef.current = null;
+            }}
+            className="inline-flex cursor-grab items-center rounded p-0.5 text-slate-400 hover:text-white active:cursor-grabbing"
+            title="Drag to move toolbar"
+          >
+            <GripVertical className="h-3.5 w-3.5" />
+          </span>
           <span className="flex items-center gap-1.5 font-semibold text-white">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
             {device.name}

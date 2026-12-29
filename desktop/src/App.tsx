@@ -523,8 +523,8 @@ export default function App() {
               <Globe className="h-3 w-3" /> Windows · macOS · Linux · Android
             </span>
           </div>
-          <div className="relative flex flex-wrap items-center gap-2.5">
-            <div className="relative">
+          <div className="relative flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+            <div className="relative w-full sm:w-auto">
               <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#0A7AFF]/70" />
               <input
                 value={remoteId}
@@ -534,7 +534,7 @@ export default function App() {
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
                 placeholder="Enter friend's 9-digit ID (e.g. 814 209 663)"
-                className="w-64 rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-wider text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-72"
+                className="w-full rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-wider text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-72"
               />
             </div>
             <button
@@ -645,6 +645,38 @@ export default function App() {
               ))}
             </div>
             )}
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:hidden">
+              <a
+                href="https://intekdesk.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 rounded-2xl border border-[#0A7AFF]/30 bg-[#0A7AFF]/10 p-3.5 text-xs transition hover:bg-[#0A7AFF]/20"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0A7AFF]/20 text-[#5BA8FF]">
+                  <Globe className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-white">IntekDesk Website</p>
+                  <p className="truncate text-[11px] text-slate-400">Downloads, guides &amp; updates</p>
+                </div>
+                <ExternalLink className="h-4 w-4 text-slate-400" />
+              </a>
+              <a
+                href="https://intek-ct-technology.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-3 rounded-2xl border border-cyanGlow/30 bg-gradient-to-r from-violetGlow/15 to-cyanGlow/10 p-3.5 text-xs transition hover:brightness-125"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyanGlow/20 text-cyanGlow">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-white">Explore More Tools</p>
+                  <p className="truncate text-[11px] text-cyanGlow">Helpful apps by IntekCT</p>
+                </div>
+                <ExternalLink className="h-4 w-4 text-cyanGlow" />
+              </a>
+            </div>
           </section>
         )}
 
