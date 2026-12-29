@@ -14,8 +14,10 @@ import {
   Server,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Terminal,
   Trash2,
+  User,
 } from 'lucide-react';
 import { IncomingRequestModal } from './components/IncomingRequestModal';
 import { PairingModal } from './components/PairingModal';
@@ -341,12 +343,14 @@ export default function App() {
           </div>
           <div className="mt-3 border-t border-white/10 pt-2.5">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400">
-              <span>Your Name</span>
+              <span className="inline-flex items-center gap-1 text-slate-300">
+                <User className="h-3 w-3 text-[#5BA8FF]" /> Your Name
+              </span>
               <button
                 onClick={() => setEditingName((v) => !v)}
-                className="text-[#5BA8FF] hover:underline"
+                className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#5BA8FF] transition hover:bg-[#0A7AFF]/15"
               >
-                {editingName ? 'Done' : 'Edit'}
+                {editingName ? 'Save' : 'Edit'}
               </button>
             </div>
             {editingName ? (
@@ -400,33 +404,53 @@ export default function App() {
         </nav>
 
         <div className="mt-auto hidden space-y-2.5 pt-6 lg:block">
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-slate-400">
-            <div className="flex items-center gap-2 font-medium text-emerald-400">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-white/[0.02] to-transparent p-3.5 text-xs text-slate-300">
+            <div className="flex items-center gap-2 font-semibold text-emerald-400">
+              <ShieldCheck className="h-4 w-4 text-emerald-400" />
               Free &amp; Unlimited
             </div>
-            <p className="mt-1">
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
               No time limits or ads. Your screen stays private between you and your friend.
             </p>
           </div>
-          <div className="rounded-xl border border-[#0A7AFF]/25 bg-[#0A7AFF]/5 p-3 text-xs">
+          <div className="space-y-2 rounded-2xl border border-[#0A7AFF]/35 bg-gradient-to-br from-[#0A7AFF]/15 via-[#6366F1]/10 to-cyanGlow/10 p-3 text-xs shadow-[0_8px_28px_-10px_rgba(10,122,255,0.35)]">
             <a
               href="https://intekdesk.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between font-medium text-slate-200 transition hover:text-[#60A5FA]"
+              className="group flex items-center gap-2.5 rounded-xl bg-white/[0.04] p-2 transition hover:bg-white/[0.1]"
             >
-              <span>IntekDesk Website</span>
-              <ExternalLink className="h-3.5 w-3.5 text-[#5BA8FF]" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0A7AFF]/20 text-[#5BA8FF] ring-1 ring-[#0A7AFF]/35">
+                <Globe className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-white group-hover:text-[#7DD3FC]">
+                  IntekDesk Website
+                </p>
+                <p className="truncate text-[10px] text-slate-400">
+                  Downloads, guides &amp; updates
+                </p>
+              </div>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-white" />
             </a>
             <a
               href="https://intek-ct-technology.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 flex items-center justify-between border-t border-white/10 pt-2 font-medium text-[#5BA8FF] transition hover:text-white"
+              className="group flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-violetGlow/15 to-cyanGlow/10 p-2 ring-1 ring-white/10 transition hover:brightness-125"
             >
-              <span>Explore more helpful tools from IntekCT</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violetGlow/30 to-cyanGlow/30 text-cyanGlow ring-1 ring-cyanGlow/40">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-white">
+                  Explore More Tools
+                </p>
+                <p className="truncate text-[10px] text-cyanGlow/90">
+                  Helpful apps by IntekCT
+                </p>
+              </div>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-cyanGlow transition group-hover:translate-x-0.5" />
             </a>
           </div>
           <button
