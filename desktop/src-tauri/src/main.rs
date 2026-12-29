@@ -68,16 +68,17 @@ async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<()
     }
 
     let script = format!(
-        "Start-Sleep -Seconds 1; Start-Process -FilePath '{}' -ArgumentList '/S' -Wait; $exe = Join-Path $env:LOCALAPPDATA 'IntekDesk\\intekdesk-desktop-app.exe'; if (Test-Path $exe) {{ Start-Process -FilePath $exe }}",
+        "Start-Sleep -Seconds 1; Get-Process intekdesk-desktop-app -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 400; Start-Process -FilePath '{}' -ArgumentList '/S' -Wait; $exe = Join-Path $env:LOCALAPPDATA 'IntekDesk\\intekdesk-desktop-app.exe'; if (Test-Path $exe) {{ Start-Process -FilePath $exe }}",
         temp_installer.to_string_lossy().replace('\'', "''")
     );
 
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
+        const DETACHED_PROCESS: u32 = 0x00000008;
         std::process::Command::new("powershell.exe")
             .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
-            .creation_flags(CREATE_NO_WINDOW)
+            .creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS)
             .spawn()
             .map_err(|e| format!("Failed to launch installer: {e}"))?;
     }
