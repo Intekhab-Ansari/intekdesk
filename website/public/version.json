@@ -1,16 +1,16 @@
 {
-  "version": "0.2.42",
+  "version": "0.2.43",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.42",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.43",
   "notes": [
-    "IntekDesk v0.2.42 — Deduplicates saved devices, fixes truncated quick-connect placeholder, removes remaining jargon on device cards, and polishes the hero & Connect buttons."
+    "IntekDesk v0.2.43 — Richer aurora gradients, colourful 3-step quick guide, left-aligned hero logo, and non-truncating 9-digit ID input."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.42/IntekDesk_0.2.42_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.42",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.42/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.42/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.42"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.43/IntekDesk_0.2.43_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.43",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.43/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.43/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.43"
   }
 }

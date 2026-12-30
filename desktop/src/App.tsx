@@ -531,42 +531,78 @@ export default function App() {
         )}
 
         {/* Hero Quick-Connect Banner */}
-        <div className="hero-card relative mb-7 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border border-[#0A7AFF]/30 px-6 py-6">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-[#0A7AFF]/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-cyanGlow/10 blur-3xl" />
-          <div className="relative flex flex-col gap-2">
+        <div className="hero-card relative mb-5 flex flex-wrap items-center justify-between gap-6 overflow-hidden rounded-3xl border border-[#38BDF8]/30 px-6 py-6 sm:px-7">
+          <div className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-[#6366F1]/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-[#0EA5E9]/20 blur-3xl" />
+          <div className="relative flex flex-col items-start gap-2.5">
             <img
               src="/intekdesk-logo-dark.svg"
               alt="IntekDesk Remote Control"
               className="h-12 w-auto sm:h-14"
             />
-            <p className="max-w-md text-xs text-slate-300">
+            <p className="max-w-md text-xs leading-relaxed text-slate-300">
               Instant HD screen sharing &amp; remote control — enter a friend&apos;s 9-digit ID to connect anywhere.
             </p>
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0A7AFF]/15 px-3 py-1 text-[11px] font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/35">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0EA5E9]/15 px-3 py-1 text-[11px] font-medium text-[#7DD3FC] ring-1 ring-[#38BDF8]/35">
               <Globe className="h-3 w-3" /> Windows · macOS · Linux · Android
             </span>
           </div>
-          <div className="relative flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-            <div className="relative w-full sm:w-auto">
-              <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#0A7AFF]/70" />
-              <input
-                value={remoteId}
-                onChange={(e) => {
-                  const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
-                  setRemoteId(digits.replace(/(\d{3})(?=\d)/g, '$1 '));
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
-                placeholder="Enter 9-digit ID (e.g. 814 209 663)"
-                className="w-full rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-wider text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-80"
-              />
+          <div className="relative flex w-full flex-col gap-1.5 sm:w-auto">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-[#7DD3FC]">
+              Friend&apos;s 9-digit ID
+            </span>
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              <div className="relative w-full sm:w-auto">
+                <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#38BDF8]/80" />
+                <input
+                  value={remoteId}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
+                    setRemoteId(digits.replace(/(\d{3})(?=\d)/g, '$1 '));
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
+                  placeholder="814 209 663"
+                  className="w-full rounded-xl border border-white/20 bg-obsidian/90 py-2.5 pl-10 pr-4 font-mono text-sm tracking-widest text-white placeholder-slate-500 transition focus:border-[#38BDF8] focus:shadow-[0_0_0_3px_rgba(56,189,248,0.22)] focus:outline-none sm:w-64"
+                />
+              </div>
+              <button
+                onClick={handleQuickConnect}
+                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0EA5E9] via-[#2563EB] to-[#6366F1] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_26px_rgba(37,99,235,0.45)] transition hover:-translate-y-0.5 hover:brightness-110"
+              >
+                Connect <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              onClick={handleQuickConnect}
-              className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0A7AFF] to-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.38)] transition hover:-translate-y-0.5 hover:brightness-110"
-            >
-              Connect <ArrowRight className="h-4 w-4" />
-            </button>
+          </div>
+        </div>
+
+        {/* 3-Step Quick Guide */}
+        <div className="mb-6 grid gap-3 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-2xl border border-[#0EA5E9]/25 bg-[#0EA5E9]/[0.07] px-4 py-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0EA5E9]/20 font-mono text-xs font-bold text-[#7DD3FC]">
+              1
+            </span>
+            <div>
+              <p className="text-xs font-semibold text-white">Share Your ID</p>
+              <p className="text-[11px] text-slate-400">Copy your 9-digit ID on the left</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 font-mono text-xs font-bold text-emerald-300">
+              2
+            </span>
+            <div>
+              <p className="text-xs font-semibold text-white">Friend Clicks Allow</p>
+              <p className="text-[11px] text-slate-400">They see your name &amp; approve</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-[#6366F1]/25 bg-[#6366F1]/[0.08] px-4 py-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#6366F1]/25 font-mono text-xs font-bold text-[#A5B4FC]">
+              3
+            </span>
+            <div>
+              <p className="text-xs font-semibold text-white">View &amp; Control HD</p>
+              <p className="text-[11px] text-slate-400">Full mouse &amp; keyboard control</p>
+            </div>
           </div>
         </div>
 
@@ -615,7 +651,7 @@ export default function App() {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3.5">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#0A7AFF]/15 to-cyanGlow/10 text-cyanGlow ring-1 ring-white/10 transition group-hover:ring-[#0A7AFF]/50">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0EA5E9]/25 via-[#2563EB]/20 to-[#7C3AED]/25 text-[#7DD3FC] ring-1 ring-white/15 transition group-hover:ring-[#38BDF8]/50">
                         <PlatformIcon platform={device.platform} />
                       </div>
                       <div>
