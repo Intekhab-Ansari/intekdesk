@@ -1645,7 +1645,7 @@ dependencies = [
 
 [[package]]
 name = "intekdesk-desktop-app"
-version = "0.2.31"
+version = "0.2.51"
 dependencies = [
  "intekdesk-core",
  "jpeg-encoder",

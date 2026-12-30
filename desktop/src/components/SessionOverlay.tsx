@@ -57,6 +57,9 @@ export function SessionOverlay({
     moved: boolean;
   } | null>(null);
   const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
+  const [streamQuality, setStreamQuality] = useState<'ultra' | 'balanced' | 'fast'>('ultra');
+  const streamQualityRef = useRef(streamQuality);
+  streamQualityRef.current = streamQuality;
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [startedAtLabel] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -150,10 +153,17 @@ export function SessionOverlay({
       const loop = async () => {
         while (!stopped) {
           const started = performance.now();
+          const qPreset = streamQualityRef.current;
+          const captureArgs =
+            qPreset === 'ultra'
+              ? { maxWidth: 1920, quality: 90 }
+              : qPreset === 'balanced'
+              ? { maxWidth: 1600, quality: 82 }
+              : { maxWidth: 1280, quality: 72 };
           try {
             const frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
               'capture_screen_jpeg',
-              { maxWidth: 1600, quality: 75 }
+              captureArgs
             );
             if (!stopped && frame?.jpeg) {
               const sentOk = onSendControlRef.current({
@@ -177,7 +187,7 @@ export function SessionOverlay({
             }
           }
           const elapsed = performance.now() - started;
-          const waitMs = Math.max(16, 80 - elapsed);
+          const waitMs = Math.max(16, 55 - elapsed);
           await new Promise((r) => setTimeout(r, waitMs));
         }
       };
@@ -200,7 +210,7 @@ export function SessionOverlay({
         canvas.height = targetH;
       }
       ctx.drawImage(video, 0, 0, targetW, targetH);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
       const idx = dataUrl.indexOf(',');
       if (idx > 0) {
         const b64 = dataUrl.slice(idx + 1);
@@ -278,7 +288,28 @@ export function SessionOverlay({
   };
 
   useEffect(() => {
-    if (role !== 'viewer' || !permissions.controlInput) return;
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+        };
+      }
+    ).__TAURI_INTERNALS__;
+
+    const winObj = window as unknown as {
+      __onRemoteWinKey?: (keycode: number, down: boolean) => void;
+    };
+
+    if (role !== 'viewer' || !permissions.controlInput) {
+      void tauri?.invoke?.('set_capture_win_key', { enabled: false }).catch(() => {});
+      return;
+    }
+
+    winObj.__onRemoteWinKey = (keycode: number, down: boolean) => {
+      onSendControlRef.current({ kind: down ? 'key_down' : 'key_up', keycode });
+    };
+    void tauri?.invoke?.('set_capture_win_key', { enabled: true }).catch(() => {});
+
     const isEditable = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName;
@@ -299,6 +330,8 @@ export function SessionOverlay({
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      delete winObj.__onRemoteWinKey;
+      void tauri?.invoke?.('set_capture_win_key', { enabled: false }).catch(() => {});
     };
   }, [role, permissions.controlInput]);
 
@@ -516,11 +549,9 @@ export function SessionOverlay({
             <>
               <button
                 onClick={() => {
-                  onSendControlRef.current({ kind: 'key_down', keycode: 17 });
-                  onSendControlRef.current({ kind: 'key_down', keycode: 27 });
+                  onSendControlRef.current({ kind: 'key_down', keycode: 91 });
                   window.setTimeout(() => {
-                    onSendControlRef.current({ kind: 'key_up', keycode: 27 });
-                    onSendControlRef.current({ kind: 'key_up', keycode: 17 });
+                    onSendControlRef.current({ kind: 'key_up', keycode: 91 });
                   }, 45);
                 }}
                 title="Open Start Menu on Remote PC"
@@ -788,6 +819,30 @@ export function SessionOverlay({
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
               <Shield className="h-4 w-4 text-cyanGlow" />
               Live Session Controls
+            </div>
+            <div className="mb-3 rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs">
+              <div className="mb-1.5 text-[11px] font-medium text-slate-300">Stream Quality</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ['ultra', 'Ultra HD'],
+                    ['balanced', 'Balanced'],
+                    ['fast', 'Fast'],
+                  ] as const
+                ).map(([q, label]) => (
+                  <button
+                    key={q}
+                    onClick={() => setStreamQuality(q)}
+                    className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
+                      streamQuality === q
+                        ? 'bg-[#0A7AFF] text-white'
+                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="space-y-2.5 text-xs">
               {(

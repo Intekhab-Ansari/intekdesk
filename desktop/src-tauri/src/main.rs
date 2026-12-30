@@ -73,7 +73,7 @@ async fn capture_screen_jpeg(max_width: Option<u32>, quality: Option<u8>) -> Res
         let h = out_frame.height;
 
         let mut jpg = Vec::with_capacity((w * h / 8) as usize);
-        let encoder = jpeg_encoder::Encoder::new(&mut jpg, quality.unwrap_or(86));
+        let encoder = jpeg_encoder::Encoder::new(&mut jpg, quality.unwrap_or(90));
         encoder
             .encode(&out_frame.bgra, w as u16, h as u16, jpeg_encoder::ColorType::Bgra)
             .map_err(|e| format!("JPEG encode failed: {e}"))?;
@@ -223,6 +223,151 @@ fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+mod win_key_hook {
+    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use std::sync::{mpsc, OnceLock};
+    use tauri::Manager;
+
+    const WH_KEYBOARD_LL: i32 = 13;
+    const WM_KEYDOWN: usize = 0x0100;
+    const WM_KEYUP: usize = 0x0101;
+    const WM_SYSKEYDOWN: usize = 0x0104;
+    const WM_SYSKEYUP: usize = 0x0105;
+    const LLKHF_INJECTED: u32 = 0x0000_0010;
+    const GA_ROOT: u32 = 2;
+
+    #[repr(C)]
+    struct KbdLlHookStruct {
+        vk_code: u32,
+        scan_code: u32,
+        flags: u32,
+        time: u32,
+        dw_extra_info: usize,
+    }
+
+    #[repr(C)]
+    struct Msg {
+        hwnd: isize,
+        message: u32,
+        w_param: usize,
+        l_param: isize,
+        time: u32,
+        pt_x: i32,
+        pt_y: i32,
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn SetWindowsHookExW(
+            id_hook: i32,
+            lpfn: unsafe extern "system" fn(i32, usize, isize) -> isize,
+            hmod: isize,
+            dw_thread_id: u32,
+        ) -> isize;
+        fn CallNextHookEx(hhk: isize, n_code: i32, w_param: usize, l_param: isize) -> isize;
+        fn GetForegroundWindow() -> isize;
+        fn GetAncestor(hwnd: isize, ga_flags: u32) -> isize;
+        fn GetMessageW(
+            lp_msg: *mut Msg,
+            hwnd: isize,
+            w_msg_filter_min: u32,
+            w_msg_filter_max: u32,
+        ) -> i32;
+        fn TranslateMessage(lp_msg: *const Msg) -> i32;
+        fn DispatchMessageW(lp_msg: *const Msg) -> isize;
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleW(lp_module_name: *const u16) -> isize;
+    }
+
+    static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
+    static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
+    static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
+    static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
+
+    unsafe extern "system" fn low_level_kb_proc(
+        code: i32,
+        w_param: usize,
+        l_param: isize,
+    ) -> isize {
+        if code >= 0 && CAPTURE_ENABLED.load(Ordering::Relaxed) {
+            let kb = &*(l_param as *const KbdLlHookStruct);
+            let is_win = kb.vk_code == 0x5B || kb.vk_code == 0x5C;
+            let is_injected = (kb.flags & LLKHF_INJECTED) != 0;
+            if is_win && !is_injected {
+                let target_hwnd = MAIN_HWND.load(Ordering::Relaxed);
+                let fg = GetForegroundWindow();
+                let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
+                if target_hwnd != 0 && (fg == target_hwnd || fg_root == target_hwnd) {
+                    let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
+                    let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
+                    if down || up {
+                        if let Some(tx) = KEY_TX.get() {
+                            let _ = tx.send((kb.vk_code, down));
+                        }
+                        return 1;
+                    }
+                }
+            }
+        }
+        CallNextHookEx(0, code, w_param, l_param)
+    }
+
+    pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
+        if let Some(win) = app.get_webview_window("main") {
+            if let Ok(hwnd) = win.hwnd() {
+                MAIN_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
+            }
+        }
+        CAPTURE_ENABLED.store(enabled, Ordering::SeqCst);
+
+        if enabled && !HOOK_STARTED.swap(true, Ordering::SeqCst) {
+            let (tx, rx) = mpsc::channel::<(u32, bool)>();
+            let _ = KEY_TX.set(tx);
+            let app_clone = app.clone();
+            std::thread::spawn(move || {
+                while let Ok((vk, down)) = rx.recv() {
+                    if let Some(win) = app_clone.get_webview_window("main") {
+                        let js = format!(
+                            "window.__onRemoteWinKey && window.__onRemoteWinKey({vk}, {down});"
+                        );
+                        let _ = win.eval(&js);
+                    }
+                }
+            });
+
+            std::thread::spawn(|| unsafe {
+                let hmod = GetModuleHandleW(std::ptr::null());
+                let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
+                let mut msg = Msg {
+                    hwnd: 0,
+                    message: 0,
+                    w_param: 0,
+                    l_param: 0,
+                    time: 0,
+                    pt_x: 0,
+                    pt_y: 0,
+                };
+                while GetMessageW(&mut msg, 0, 0, 0) > 0 {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            });
+        }
+    }
+}
+
+#[tauri::command]
+fn set_capture_win_key(app: tauri::AppHandle, enabled: bool) {
+    #[cfg(windows)]
+    win_key_hook::set_enabled(&app, enabled);
+    #[cfg(not(windows))]
+    let _ = (app, enabled);
+}
+
 #[tauri::command]
 async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
     download_windows_update(url).await?;
@@ -240,7 +385,8 @@ fn main() {
             get_device_name,
             download_windows_update,
             launch_windows_update,
-            install_windows_update
+            install_windows_update,
+            set_capture_win_key
         ])
         .run(tauri::generate_context!())
         .expect("error while running IntekDesk desktop app");
