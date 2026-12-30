@@ -8,6 +8,7 @@ import {
   Laptop,
   Lock,
   Monitor,
+  Moon,
   Plus,
   RefreshCw,
   Search,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Sun,
   Terminal,
   Trash2,
   User,
@@ -98,6 +100,14 @@ export default function App() {
     return localStorage.getItem('intekdesk_my_name') || 'My PC';
   });
   const [editingName, setEditingName] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    return (localStorage.getItem('intekdesk_theme') as 'dark' | 'light') || 'dark';
+  });
+
+  useEffect(() => {
+    document.body.classList.toggle('theme-light', theme === 'light');
+    localStorage.setItem('intekdesk_theme', theme);
+  }, [theme]);
   const [myFingerprint, setMyFingerprint] = useState<string>(() => {
     const existing = localStorage.getItem('intekdesk_my_fp');
     if (existing && existing !== MY_FINGERPRINT) {
@@ -297,8 +307,10 @@ export default function App() {
     });
   };
 
+  const isLight = theme === 'light';
+
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
+    <div className={`flex min-h-screen flex-col lg:flex-row ${isLight ? 'text-slate-900' : 'text-white'}`}>
       {showSplash && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-obsidian transition-opacity duration-300">
           <div className="animate-splash-pop flex flex-col items-center text-center">
@@ -318,82 +330,27 @@ export default function App() {
           </div>
         </div>
       )}
-      {/* Sidebar */}
-      <aside className="glass-card flex w-full shrink-0 flex-col border-b border-white/10 p-5 lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:border-b-0 lg:border-r">
-        <div className="mb-6 flex items-center gap-3">
+      {/* Slim Modern Sidebar */}
+      <aside
+        className={`flex w-full shrink-0 flex-col border-b p-5 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:border-b-0 lg:border-r ${
+          isLight
+            ? 'border-slate-200/90 bg-white/85 backdrop-blur-xl'
+            : 'border-white/[0.07] bg-[#0E1422]/90 backdrop-blur-xl'
+        }`}
+      >
+        <div className="mb-7 flex items-center gap-3">
           <img
             src="/intekdesk-icon.svg"
             alt="IntekDesk App Icon"
-            className="h-11 w-11 rounded-xl shadow-lg"
+            className="h-10 w-10 rounded-xl shadow-md"
           />
           <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-white">
+            <h1 className={`text-lg font-extrabold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
               Intek<span className="text-[#0A7AFF]">Desk</span>
             </h1>
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-slate-400">
+            <p className={`text-[10.5px] font-medium ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
               Screen Share &amp; Control
             </p>
-          </div>
-        </div>
-
-        {/* Local Device ID Card */}
-        <div className="id-card-glow mb-6 rounded-2xl border border-[#0A7AFF]/35 p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              Your Device ID
-            </p>
-            <button
-              onClick={handleRotateId}
-              className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-medium text-slate-300 transition hover:bg-white/15 hover:text-white"
-              title="Get a new Device ID"
-            >
-              <RefreshCw className="h-2.5 w-2.5" /> New ID
-            </button>
-          </div>
-          <div className="mt-1 flex items-center justify-between">
-            <span className="font-mono text-xl font-bold tracking-wider text-white">
-              {myDeviceId}
-            </span>
-            <button
-              onClick={handleCopyId}
-              className="rounded-lg bg-white/10 p-2 text-cyanGlow transition hover:bg-white/20"
-              title="Copy your ID"
-            >
-              {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-            </button>
-          </div>
-          <div className="mt-3 border-t border-white/10 pt-2.5">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400">
-              <span className="inline-flex items-center gap-1 text-slate-300">
-                <User className="h-3 w-3 text-[#5BA8FF]" /> Your Name
-              </span>
-              <button
-                onClick={() => setEditingName((v) => !v)}
-                className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#5BA8FF] transition hover:bg-[#0A7AFF]/15"
-              >
-                {editingName ? 'Save' : 'Edit'}
-              </button>
-            </div>
-            {editingName ? (
-              <input
-                value={myDeviceName}
-                onChange={(e) => {
-                  setMyDeviceName(e.target.value);
-                  localStorage.setItem('intekdesk_my_name', e.target.value);
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && setEditingName(false)}
-                placeholder="e.g. Intekhab's Laptop"
-                className="mt-1 w-full rounded-lg border border-[#0A7AFF]/40 bg-obsidian px-2.5 py-1 text-xs text-white focus:outline-none"
-              />
-            ) : (
-              <p className="mt-0.5 truncate text-xs font-semibold text-slate-200">
-                {myDeviceName}
-              </p>
-            )}
-          </div>
-          <div className="mt-2.5 inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-300">
-            <Lock className="h-3 w-3" />
-            <span>Private &amp; Encrypted</span>
           </div>
         </div>
 
@@ -401,7 +358,7 @@ export default function App() {
         <nav className="flex flex-row gap-1.5 lg:flex-col">
           {(
             [
-              ['devices', 'Saved Devices', Monitor],
+              ['devices', 'Home & Devices', Monitor],
               ['security', 'Privacy & Activity', ShieldCheck],
               ['server', 'Connection Settings', Server],
             ] as const
@@ -409,74 +366,73 @@ export default function App() {
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`relative flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                 tab === id
-                  ? 'bg-gradient-to-r from-[#0A7AFF]/20 to-indigoGlow/10 text-white ring-1 ring-[#0A7AFF]/40 shadow-[0_4px_20px_rgba(10,122,255,0.18)]'
+                  ? isLight
+                    ? 'bg-[#0A7AFF] text-white shadow-[0_6px_18px_rgba(10,122,255,0.28)]'
+                    : 'bg-[#0A7AFF]/18 text-white ring-1 ring-[#0A7AFF]/45'
+                  : isLight
+                  ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
               }`}
             >
-              {tab === id && (
-                <span className="hidden h-4 w-1 rounded-full bg-[#0A7AFF] lg:block" />
-              )}
-              <Icon className={`h-4 w-4 ${tab === id ? 'text-cyanGlow' : ''}`} />
+              <Icon className={`h-4 w-4 ${tab === id ? (isLight ? 'text-white' : 'text-[#5BA8FF]') : ''}`} />
               <span>{label}</span>
             </button>
           ))}
         </nav>
 
         <div className="mt-auto hidden space-y-2.5 pt-6 lg:block">
-          <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-white/[0.02] to-transparent p-3.5 text-xs text-slate-300">
-            <div className="flex items-center gap-2 font-semibold text-emerald-400">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              Free &amp; Unlimited
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-              No time limits or ads. Your screen stays private between you and your friend.
-            </p>
-          </div>
-          <div className="space-y-2 rounded-2xl border border-[#0A7AFF]/35 bg-gradient-to-br from-[#0A7AFF]/15 via-[#6366F1]/10 to-cyanGlow/10 p-3 text-xs shadow-[0_8px_28px_-10px_rgba(10,122,255,0.35)]">
+          <div
+            className={`space-y-1.5 rounded-2xl border p-2.5 text-xs ${
+              isLight
+                ? 'border-slate-200 bg-slate-50/90'
+                : 'border-white/[0.08] bg-white/[0.03]'
+            }`}
+          >
             <a
               href="https://intekdesk.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2.5 rounded-xl bg-white/[0.04] p-2 transition hover:bg-white/[0.1]"
+              className={`flex items-center gap-2.5 rounded-xl p-2 transition ${
+                isLight ? 'hover:bg-white' : 'hover:bg-white/[0.06]'
+              }`}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0A7AFF]/20 text-[#5BA8FF] ring-1 ring-[#0A7AFF]/35">
-                <Globe className="h-4 w-4" />
-              </span>
+              <Globe className="h-4 w-4 shrink-0 text-[#0A7AFF]" />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-white group-hover:text-[#7DD3FC]">
+                <p className={`font-semibold ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>
                   IntekDesk Website
                 </p>
-                <p className="truncate text-[10px] text-slate-400">
-                  Downloads, guides &amp; updates
-                </p>
+                <p className="truncate text-[10px] text-slate-400">Guides &amp; downloads</p>
               </div>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-white" />
+              <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
             </a>
             <a
               href="https://intek-ct-technology.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-violetGlow/15 to-cyanGlow/10 p-2 ring-1 ring-white/10 transition hover:brightness-125"
+              className={`flex items-center gap-2.5 rounded-xl p-2 transition ${
+                isLight ? 'hover:bg-white' : 'hover:bg-white/[0.06]'
+              }`}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violetGlow/30 to-cyanGlow/30 text-cyanGlow ring-1 ring-cyanGlow/40">
-                <Sparkles className="h-4 w-4" />
-              </span>
+              <Sparkles className="h-4 w-4 shrink-0 text-indigo-400" />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-white">
-                  Explore More Tools
+                <p className={`font-semibold ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>
+                  Explore IntekCT Tools
                 </p>
-                <p className="truncate text-[10px] text-cyanGlow/90">
-                  Helpful apps by IntekCT
-                </p>
+                <p className="truncate text-[10px] text-[#0A7AFF]">More helpful apps</p>
               </div>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-cyanGlow transition group-hover:translate-x-0.5" />
+              <ExternalLink className="h-3.5 w-3.5 text-[#0A7AFF]" />
             </a>
           </div>
+
           <button
             onClick={() => void checkForUpdates(true)}
-            className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[11px] text-slate-400 transition hover:border-white/20 hover:bg-white/[0.05] hover:text-white"
+            className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-[11px] transition ${
+              isLight
+                ? 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                : 'border-white/10 bg-white/[0.02] text-slate-400 hover:border-white/20 hover:bg-white/[0.05] hover:text-white'
+            }`}
           >
             <span className="font-mono">v{getInstalledVersion()}</span>
             <span className="inline-flex items-center gap-1.5">
@@ -497,10 +453,16 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 p-5 lg:p-8">
-        {/* Top Status Strip */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#08101F]/90 px-4 py-2.5 text-xs backdrop-blur-md">
+      {/* Main Workspace */}
+      <main className="mx-auto w-full max-w-5xl flex-1 p-5 lg:p-8">
+        {/* Clean Minimalist Top Bar */}
+        <div
+          className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-xs ${
+            isLight
+              ? 'border-slate-200/90 bg-white/90 shadow-sm'
+              : 'border-white/[0.08] bg-[#111827]/80'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
             <span
               className={`h-2 w-2 rounded-full ${
@@ -511,98 +473,150 @@ export default function App() {
                   : 'bg-rose-400'
               }`}
             />
-            <span className="font-medium text-slate-200">
+            <span className={`font-medium ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
               {relayStatus === 'connected'
-                ? 'Online · Ready to Connect'
+                ? 'Online · Private Connection'
                 : relayStatus === 'connecting'
-                ? 'Connecting to server…'
+                ? 'Connecting…'
                 : 'Offline — Check Internet'}
             </span>
-            <span className="hidden text-slate-600 sm:inline">|</span>
-            <span className="hidden text-slate-400 sm:inline">Private Encrypted Connection</span>
           </div>
-          <span className="rounded-full bg-[#0A7AFF]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#60A5FA] ring-1 ring-[#0A7AFF]/30">
-            No Time Limit
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                isLight
+                  ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {isLight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5 text-amber-300" />}
+              <span>{isLight ? 'Dark' : 'Light'}</span>
+            </button>
+            <span className="rounded-lg bg-[#0A7AFF]/12 px-2.5 py-1 text-[11px] font-semibold text-[#0A7AFF]">
+              Free &amp; Unlimited
+            </span>
+          </div>
         </div>
 
         {showBanner && updateManifest && (
           <UpdateBanner manifest={updateManifest} onDismiss={dismissUpdate} />
         )}
 
-        {/* Hero Quick-Connect Banner */}
-        <div className="hero-card relative mb-5 flex flex-wrap items-center justify-between gap-6 overflow-hidden rounded-3xl border border-[#38BDF8]/30 px-6 py-6 sm:px-7">
-          <div className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-[#6366F1]/25 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-[#0EA5E9]/20 blur-3xl" />
-          <div className="relative flex flex-col items-start gap-2.5">
-            <img
-              src="/intekdesk-logo-dark.svg"
-              alt="IntekDesk Remote Control"
-              className="h-12 w-auto sm:h-14"
-            />
-            <p className="max-w-md text-xs leading-relaxed text-slate-300">
-              Instant HD screen sharing &amp; remote control — enter a friend&apos;s 9-digit ID to connect anywhere.
-            </p>
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0EA5E9]/15 px-3 py-1 text-[11px] font-medium text-[#7DD3FC] ring-1 ring-[#38BDF8]/35">
-              <Globe className="h-3 w-3" /> Windows · macOS · Linux · Android
-            </span>
-          </div>
-          <div className="relative flex w-full flex-col gap-1.5 sm:w-auto">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-[#7DD3FC]">
-              Friend&apos;s 9-digit ID
-            </span>
-            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-              <div className="relative w-full sm:w-auto">
-                <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#38BDF8]/80" />
-                <input
-                  value={remoteId}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
-                    setRemoteId(digits.replace(/(\d{3})(?=\d)/g, '$1 '));
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
-                  placeholder="814 209 663"
-                  className="w-full rounded-xl border border-white/20 bg-obsidian/90 py-2.5 pl-10 pr-4 font-mono text-sm tracking-widest text-white placeholder-slate-500 transition focus:border-[#38BDF8] focus:shadow-[0_0_0_3px_rgba(56,189,248,0.22)] focus:outline-none sm:w-64"
-                />
+        {/* Split Centerpiece: Share This Screen | Connect to a Screen */}
+        <div className="mb-7 grid gap-5 md:grid-cols-2">
+          {/* Left: Share This Screen */}
+          <div className="studio-card flex flex-col justify-between rounded-2xl p-6">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-widest text-[#0A7AFF]">
+                  Share This Screen
+                </span>
+                <button
+                  onClick={handleRotateId}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                    isLight
+                      ? 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                      : 'border-white/10 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  <RefreshCw className="h-3 w-3" /> New ID
+                </button>
               </div>
-              <button
-                onClick={handleQuickConnect}
-                className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0EA5E9] via-[#2563EB] to-[#6366F1] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_26px_rgba(37,99,235,0.45)] transition hover:-translate-y-0.5 hover:brightness-110"
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <span
+                  className={`font-mono text-3xl font-extrabold tracking-wider ${
+                    isLight ? 'text-slate-900' : 'text-white'
+                  }`}
+                >
+                  {myDeviceId.replace(/-/g, ' ')}
+                </span>
+                <button
+                  onClick={handleCopyId}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A7AFF]/15 px-3.5 py-2 text-xs font-semibold text-[#0A7AFF] transition hover:bg-[#0A7AFF]/25"
+                >
+                  {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <div
+                className={`mt-4 flex items-center justify-between rounded-xl border px-3 py-2 ${
+                  isLight ? 'border-slate-200 bg-slate-50' : 'border-white/[0.07] bg-white/[0.03]'
+                }`}
               >
-                Connect <ArrowRight className="h-4 w-4" />
-              </button>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <User className="h-3.5 w-3.5 shrink-0 text-[#0A7AFF]" />
+                  {editingName ? (
+                    <input
+                      value={myDeviceName}
+                      onChange={(e) => {
+                        setMyDeviceName(e.target.value);
+                        localStorage.setItem('intekdesk_my_name', e.target.value);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && setEditingName(false)}
+                      className={`w-full bg-transparent text-xs font-medium focus:outline-none ${
+                        isLight ? 'text-slate-900' : 'text-white'
+                      }`}
+                    />
+                  ) : (
+                    <span className={`truncate text-xs font-medium ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
+                      {myDeviceName}
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={() => setEditingName((v) => !v)}
+                  className="ml-2 text-[11px] font-semibold text-[#0A7AFF] hover:underline"
+                >
+                  {editingName ? 'Save' : 'Edit Name'}
+                </button>
+              </div>
             </div>
+            <p className={`mt-4 text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              Share this ID with a friend. You&apos;ll always be asked to Allow before anyone sees your screen.
+            </p>
           </div>
-        </div>
 
-        {/* 3-Step Quick Guide */}
-        <div className="mb-6 grid gap-3 sm:grid-cols-3">
-          <div className="flex items-center gap-3 rounded-2xl border border-[#0EA5E9]/25 bg-[#0EA5E9]/[0.07] px-4 py-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0EA5E9]/20 font-mono text-xs font-bold text-[#7DD3FC]">
-              1
-            </span>
+          {/* Right: Connect to a Screen */}
+          <div className="studio-card flex flex-col justify-between rounded-2xl p-6">
             <div>
-              <p className="text-xs font-semibold text-white">Share Your ID</p>
-              <p className="text-[11px] text-slate-400">Copy your 9-digit ID on the left</p>
+              <span className="text-[11px] font-semibold uppercase tracking-widest text-[#0A7AFF]">
+                Connect to a Screen
+              </span>
+              <h2 className={`mt-2 text-lg font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                View or control another device
+              </h2>
+              <div className="mt-4 flex flex-col gap-3">
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#0A7AFF]" />
+                  <input
+                    value={remoteId}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
+                      setRemoteId(digits.replace(/(\d{3})(?=\d)/g, '$1 '));
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
+                    placeholder="Enter 9-digit ID (e.g. 814 209 663)"
+                    className={`w-full rounded-xl border py-3 pl-10 pr-4 font-mono text-base tracking-widest transition focus:border-[#0A7AFF] focus:outline-none ${
+                      isLight
+                        ? 'border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-400'
+                        : 'border-white/15 bg-[#0B0F19] text-white placeholder-slate-500'
+                    }`}
+                  />
+                </div>
+                <button
+                  onClick={handleQuickConnect}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A7AFF] py-3 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.32)] transition hover:bg-[#1E88FF]"
+                >
+                  <span>Connect Now</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 font-mono text-xs font-bold text-emerald-300">
-              2
-            </span>
-            <div>
-              <p className="text-xs font-semibold text-white">Friend Clicks Allow</p>
-              <p className="text-[11px] text-slate-400">They see your name &amp; approve</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-[#6366F1]/25 bg-[#6366F1]/[0.08] px-4 py-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#6366F1]/25 font-mono text-xs font-bold text-[#A5B4FC]">
-              3
-            </span>
-            <div>
-              <p className="text-xs font-semibold text-white">View &amp; Control HD</p>
-              <p className="text-[11px] text-slate-400">Full mouse &amp; keyboard control</p>
-            </div>
+            <p className={`mt-4 text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              Works across Windows, macOS, Linux &amp; Android in HD with full mouse &amp; keyboard control.
+            </p>
           </div>
         </div>
 
@@ -635,61 +649,52 @@ export default function App() {
             </div>
 
             {filteredDevices.length === 0 ? (
-              <div className="glass-card rounded-2xl border-dashed border-white/15 p-8 text-center">
+              <div className="studio-card rounded-2xl border-dashed p-8 text-center">
                 <Monitor className="mx-auto mb-3 h-10 w-10 text-[#0A7AFF]/80" />
-                <h3 className="text-base font-semibold text-white">No saved devices yet</h3>
-                <p className="mx-auto mt-1 max-w-md text-xs text-slate-400">
-                  Type a 9-digit Device ID above and click <strong className="text-white">Connect</strong> to start sharing or controlling a screen.
+                <h3 className={`text-base font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                  No saved devices yet
+                </h3>
+                <p className={`mx-auto mt-1 max-w-md text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  Type a 9-digit Device ID above and click Connect Now to start sharing or controlling a screen.
                 </p>
               </div>
             ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="studio-card divide-y overflow-hidden rounded-2xl divide-slate-500/10">
               {filteredDevices.map((device) => (
                 <div
                   key={device.id}
-                  className="glass-card group rounded-2xl p-5 transition hover:-translate-y-0.5 hover:border-[#0A7AFF]/45 hover:shadow-[0_14px_38px_-12px_rgba(10,122,255,0.28)]"
+                  className={`group flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition ${
+                    isLight ? 'hover:bg-slate-50/90' : 'hover:bg-white/[0.03]'
+                  }`}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0EA5E9]/25 via-[#2563EB]/20 to-[#7C3AED]/25 text-[#7DD3FC] ring-1 ring-white/15 transition group-hover:ring-[#38BDF8]/50">
-                        <PlatformIcon platform={device.platform} />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-white">{device.name}</h3>
-                        <p className="text-xs text-slate-400">Saved computer · Ready to connect</p>
-                      </div>
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0A7AFF]/12 text-[#0A7AFF]">
+                      <PlatformIcon platform={device.platform} />
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        Saved
-                      </span>
-                      <button
-                        onClick={() => handleRemoveDevice(device.id)}
-                        title="Remove saved device"
-                        className="rounded-lg p-1 text-slate-500 opacity-0 transition hover:bg-rose-500/15 hover:text-rose-400 group-hover:opacity-100"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                    <div>
+                      <h3 className={`text-sm font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                        {device.name}
+                      </h3>
+                      <p className="font-mono text-xs text-slate-400">
+                        {formatDeviceId(device.id)}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-slate-200 ring-1 ring-white/10">
-                      ID: {formatDeviceId(device.id)}
-                    </span>
-                    <span className="rounded-md bg-[#0A7AFF]/15 px-2.5 py-1 font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/25">
-                      HD Screen &amp; Control
-                    </span>
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-                    <span className="flex items-center gap-1 text-[11px] text-emerald-400/90">
-                      <Lock className="h-3 w-3" /> Private &amp; Encrypted
+                  <div className="flex items-center gap-2.5">
+                    <span className="hidden items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-500 sm:inline-flex">
+                      <Lock className="h-3 w-3" /> Private
                     </span>
                     <button
+                      onClick={() => handleRemoveDevice(device.id)}
+                      title="Remove saved device"
+                      className="rounded-lg p-1.5 text-slate-400 opacity-0 transition hover:bg-rose-500/15 hover:text-rose-500 group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
                       onClick={() => setPairingDevice(device)}
-                      className="rounded-xl bg-gradient-to-r from-[#0A7AFF] to-[#2563EB] px-4 py-1.5 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(10,122,255,0.3)] transition hover:brightness-110"
+                      className="rounded-xl bg-[#0A7AFF] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E88FF]"
                     >
                       Connect
                     </button>

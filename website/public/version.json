@@ -1,16 +1,16 @@
 {
-  "version": "0.2.43",
+  "version": "0.2.44",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.43",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.44",
   "notes": [
-    "IntekDesk v0.2.43 — Richer aurora gradients, colourful 3-step quick guide, left-aligned hero logo, and non-truncating 9-digit ID input."
+    "IntekDesk v0.2.44 — Clean minimalist split Share/Connect layout, compact Recent Devices rows, and Light/Dark theme toggle."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.43/IntekDesk_0.2.43_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.43",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.43/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.43/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.43"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.44/IntekDesk_0.2.44_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.44",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.44/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.44/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.44"
   }
 }
