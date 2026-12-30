@@ -1,16 +1,16 @@
 {
-  "version": "0.2.55",
+  "version": "0.2.56",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.55",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.56",
   "notes": [
-    "IntekDesk v0.2.55 — Fixes receiver frame decoder cancellation bug and tightens WebSocket backpressure to eliminate freezing and multi-second lag."
+    "IntekDesk v0.2.56 — Adds end-to-end frame ACK flow control (max 2 in-flight frames) and RTT-adaptive quality scaling so the receiver never falls behind or freezes."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.55/IntekDesk_0.2.55_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.55",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.55/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.55/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.55"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.56/IntekDesk_0.2.56_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.56",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.56/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.56/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.56"
   }
 }

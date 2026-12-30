@@ -19,6 +19,7 @@ export interface RemoteFrame {
   width: number;
   height: number;
   fps: number;
+  seq?: number;
 }
 
 export const RELAY_WS_STORAGE_KEY = 'intekdesk_relay_ws';
@@ -163,7 +164,12 @@ export function useRelayClient(
                       width: Number(p.w) || 540,
                       height: Number(p.h) || 1200,
                       fps: stats.fps || 10,
+                      seq: typeof p.seq === 'number' ? p.seq : undefined,
                     });
+                  } else if (p.kind === 'frame_ack' && typeof p.seq === 'number') {
+                    window.dispatchEvent(
+                      new CustomEvent('intekdesk-frame-ack', { detail: p.seq })
+                    );
                   } else if (
                     p.kind === 'mouse_move' ||
                     p.kind === 'mouse_down' ||

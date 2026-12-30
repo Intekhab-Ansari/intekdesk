@@ -144,6 +144,24 @@ export function SessionOverlay({
       let stopped = false;
       let lastSentJpeg = '';
       let congestedStreak = 0;
+      let nextSeq = 1;
+      let lastAckedSeq = 0;
+      let hasAck = false;
+      let lastSentAt = 0;
+      let lastRttMs = 60;
+
+      const onAck = (ev: Event) => {
+        const seq = (ev as CustomEvent<number>).detail;
+        if (typeof seq === 'number' && seq > lastAckedSeq) {
+          lastAckedSeq = seq;
+          hasAck = true;
+          if (lastSentAt > 0) {
+            lastRttMs = Math.max(20, performance.now() - lastSentAt);
+          }
+        }
+      };
+      window.addEventListener('intekdesk-frame-ack', onAck);
+
       const tauri = (
         window as unknown as {
           __TAURI_INTERNALS__?: {
@@ -154,18 +172,25 @@ export function SessionOverlay({
 
       const loop = async () => {
         while (!stopped) {
+          const inFlight = nextSeq - 1 - lastAckedSeq;
+          const waitForAckTimedOut = performance.now() - lastSentAt > 1200;
+          if (hasAck && inFlight >= 2 && !waitForAckTimedOut) {
+            await new Promise((r) => setTimeout(r, 20));
+            continue;
+          }
+
           const started = performance.now();
           const qPreset = streamQualityRef.current;
           let captureArgs =
             qPreset === 'ultra'
-              ? { maxWidth: 1920, quality: 80 }
+              ? { maxWidth: 1600, quality: 78 }
               : qPreset === 'balanced'
-              ? { maxWidth: 1440, quality: 74 }
-              : { maxWidth: 1280, quality: 65 };
-          if (congestedStreak >= 2) {
+              ? { maxWidth: 1366, quality: 72 }
+              : { maxWidth: 1024, quality: 62 };
+          if (congestedStreak >= 2 || lastRttMs > 280) {
             captureArgs = { maxWidth: 1024, quality: 58 };
-          } else if (congestedStreak === 1) {
-            captureArgs = { maxWidth: 1280, quality: 65 };
+          } else if (congestedStreak === 1 || lastRttMs > 160) {
+            captureArgs = { maxWidth: 1280, quality: 66 };
           }
           let sentOk: boolean | void = true;
           try {
@@ -175,13 +200,17 @@ export function SessionOverlay({
             );
             if (!stopped && frame?.jpeg) {
               if (frame.jpeg !== lastSentJpeg) {
+                const seq = nextSeq;
                 sentOk = onSendControlRef.current({
                   kind: 'frame',
+                  seq,
                   w: frame.w,
                   h: frame.h,
                   jpeg: frame.jpeg,
                 });
                 if (sentOk !== false) {
+                  nextSeq += 1;
+                  lastSentAt = performance.now();
                   lastSentJpeg = frame.jpeg;
                   congestedStreak = Math.max(0, congestedStreak - 1);
                   setHostStats((prev) => ({
@@ -210,6 +239,7 @@ export function SessionOverlay({
       void loop();
       return () => {
         stopped = true;
+        window.removeEventListener('intekdesk-frame-ack', onAck);
       };
     }
 
@@ -291,6 +321,9 @@ export function SessionOverlay({
           return;
         }
         setDisplayedFrame(next);
+        if (typeof next.seq === 'number') {
+          onSendControlRef.current({ kind: 'frame_ack', seq: next.seq });
+        }
         if (latestFrameRef.current && latestFrameRef.current !== next) {
           decodeNext();
         } else {
