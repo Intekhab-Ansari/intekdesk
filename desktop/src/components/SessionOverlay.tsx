@@ -516,10 +516,12 @@ export function SessionOverlay({
             <>
               <button
                 onClick={() => {
-                  onSendControlRef.current({ kind: 'key_down', keycode: 91 });
+                  onSendControlRef.current({ kind: 'key_down', keycode: 17 });
+                  onSendControlRef.current({ kind: 'key_down', keycode: 27 });
                   window.setTimeout(() => {
-                    onSendControlRef.current({ kind: 'key_up', keycode: 91 });
-                  }, 40);
+                    onSendControlRef.current({ kind: 'key_up', keycode: 27 });
+                    onSendControlRef.current({ kind: 'key_up', keycode: 17 });
+                  }, 45);
                 }}
                 title="Open Start Menu on Remote PC"
                 className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"

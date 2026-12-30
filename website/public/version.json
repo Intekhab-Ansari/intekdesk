@@ -1,16 +1,16 @@
 {
-  "version": "0.2.47",
+  "version": "0.2.48",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.47",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.48",
   "notes": [
-    "IntekDesk v0.2.47 — Fixes white-on-white text contrast in Light Mode on the Host live-sharing card, and eliminates screen flicker via pre-decoded frame buffering."
+    "IntekDesk v0.2.48 — Uses Ctrl+Esc for the remote 'Win Key' toolbar button so the Start Menu reliably opens on the remote PC."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.47/IntekDesk_0.2.47_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.47",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.47/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.47/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.47"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.48/IntekDesk_0.2.48_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.48",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.48/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.48/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.48"
   }
 }
