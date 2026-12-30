@@ -142,6 +142,8 @@ export function SessionOverlay({
 
     if (hostMode === 'native') {
       let stopped = false;
+      let lastSentJpeg = '';
+      let congestedStreak = 0;
       const tauri = (
         window as unknown as {
           __TAURI_INTERNALS__?: {
@@ -154,29 +156,39 @@ export function SessionOverlay({
         while (!stopped) {
           const started = performance.now();
           const qPreset = streamQualityRef.current;
-          const captureArgs =
+          let captureArgs =
             qPreset === 'ultra'
-              ? { maxWidth: 1920, quality: 90 }
+              ? { maxWidth: 1920, quality: 82 }
               : qPreset === 'balanced'
-              ? { maxWidth: 1600, quality: 82 }
-              : { maxWidth: 1280, quality: 72 };
+              ? { maxWidth: 1600, quality: 76 }
+              : { maxWidth: 1280, quality: 68 };
+          if (congestedStreak > 0) {
+            captureArgs = { maxWidth: 1280, quality: 66 };
+          }
+          let sentOk: boolean | void = true;
           try {
             const frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
               'capture_screen_jpeg',
               captureArgs
             );
             if (!stopped && frame?.jpeg) {
-              const sentOk = onSendControlRef.current({
-                kind: 'frame',
-                w: frame.w,
-                h: frame.h,
-                jpeg: frame.jpeg,
-              });
-              if (sentOk !== false) {
-                setHostStats((prev) => ({
-                  sent: prev.sent + 1,
-                  lastKb: Math.max(1, Math.round(frame.jpeg.length / 1024)),
-                }));
+              if (frame.jpeg !== lastSentJpeg) {
+                sentOk = onSendControlRef.current({
+                  kind: 'frame',
+                  w: frame.w,
+                  h: frame.h,
+                  jpeg: frame.jpeg,
+                });
+                if (sentOk !== false) {
+                  lastSentJpeg = frame.jpeg;
+                  congestedStreak = Math.max(0, congestedStreak - 1);
+                  setHostStats((prev) => ({
+                    sent: prev.sent + 1,
+                    lastKb: Math.max(1, Math.round(frame.jpeg.length / 1024)),
+                  }));
+                } else {
+                  congestedStreak = Math.min(5, congestedStreak + 1);
+                }
               }
             }
           } catch (err) {
@@ -187,7 +199,8 @@ export function SessionOverlay({
             }
           }
           const elapsed = performance.now() - started;
-          const waitMs = Math.max(16, 55 - elapsed);
+          const targetInterval = sentOk === false ? 150 : 65;
+          const waitMs = Math.max(16, targetInterval - elapsed);
           await new Promise((r) => setTimeout(r, waitMs));
         }
       };
@@ -241,24 +254,47 @@ export function SessionOverlay({
     };
   }, []);
 
+  const decodingRef = useRef(false);
+  const latestFrameRef = useRef<RemoteFrame | null>(null);
+
   useEffect(() => {
     if (!remoteFrame) {
+      latestFrameRef.current = null;
       setDisplayedFrame(null);
       return;
     }
-    let cancelled = false;
-    const preloader = new Image();
-    preloader.src = remoteFrame.dataUrl;
-    preloader
-      .decode()
-      .then(() => {
-        if (!cancelled) setDisplayedFrame(remoteFrame);
-      })
-      .catch(() => {
-        if (!cancelled) setDisplayedFrame(remoteFrame);
-      });
+    latestFrameRef.current = remoteFrame;
+    if (decodingRef.current) return;
+
+    let unmounted = false;
+    const decodeNext = () => {
+      const next = latestFrameRef.current;
+      if (!next || unmounted) {
+        decodingRef.current = false;
+        return;
+      }
+      decodingRef.current = true;
+      const preloader = new Image();
+      preloader.src = next.dataUrl;
+      const finish = () => {
+        if (unmounted) {
+          decodingRef.current = false;
+          return;
+        }
+        setDisplayedFrame(next);
+        if (latestFrameRef.current && latestFrameRef.current !== next) {
+          decodeNext();
+        } else {
+          decodingRef.current = false;
+        }
+      };
+      preloader.decode().then(finish).catch(finish);
+    };
+
+    decodeNext();
     return () => {
-      cancelled = true;
+      unmounted = true;
+      decodingRef.current = false;
     };
   }, [remoteFrame]);
 
