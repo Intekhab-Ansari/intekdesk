@@ -110,7 +110,14 @@ export default function App() {
   const [devices, setDevices] = useState<Device[]>(() => {
     try {
       const saved = localStorage.getItem('intekdesk_saved_devices');
-      return saved ? (JSON.parse(saved) as Device[]) : DEFAULT_SAVED_DEVICES;
+      const parsed = saved ? (JSON.parse(saved) as Device[]) : DEFAULT_SAVED_DEVICES;
+      const seen = new Set<string>();
+      return parsed.filter((d) => {
+        const key = d.id.replace(/[-\s]/g, '');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
     } catch {
       return DEFAULT_SAVED_DEVICES;
     }
@@ -127,22 +134,24 @@ export default function App() {
 
   const handleSessionAccepted = useCallback(
     (peerId: string, role: 'viewer' | 'host') => {
+      const normPeer = peerId.replace(/[-\s]/g, '');
+      const formatted = formatDeviceId(normPeer);
       const dev: Device = pairingDevice ?? {
-        id: peerId,
-        name: `Remote Peer (${peerId})`,
+        id: formatted,
+        name: `Device (${formatted})`,
         platform: 'windows',
-        osVersion: 'Connected via E2EE Relay',
+        osVersion: 'Private Encrypted Session',
         online: true,
         lastSeen: 'Active now',
-        resolution: 'Adaptive',
-        fpsCap: 120,
+        resolution: 'HD',
+        fpsCap: 60,
         latencyMs: 12,
         mode: 'relay-e2ee',
         trusted: true,
-        fingerprint: 'E2EE · VERIFIED',
+        fingerprint: 'Encrypted',
       };
       setDevices((prev) => {
-        const exists = prev.some((d) => d.id === dev.id);
+        const exists = prev.some((d) => d.id.replace(/[-\s]/g, '') === normPeer);
         const next = exists ? prev : [dev, ...prev];
         localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
         return next;
@@ -525,12 +534,15 @@ export default function App() {
         <div className="hero-card relative mb-7 flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border border-[#0A7AFF]/30 px-6 py-6">
           <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-[#0A7AFF]/20 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-cyanGlow/10 blur-3xl" />
-          <div className="relative flex flex-col gap-2.5">
+          <div className="relative flex flex-col gap-2">
             <img
               src="/intekdesk-logo-dark.svg"
               alt="IntekDesk Remote Control"
-              className="h-14 w-auto sm:h-16"
+              className="h-12 w-auto sm:h-14"
             />
+            <p className="max-w-md text-xs text-slate-300">
+              Instant HD screen sharing &amp; remote control — enter a friend&apos;s 9-digit ID to connect anywhere.
+            </p>
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#0A7AFF]/15 px-3 py-1 text-[11px] font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/35">
               <Globe className="h-3 w-3" /> Windows · macOS · Linux · Android
             </span>
@@ -545,8 +557,8 @@ export default function App() {
                   setRemoteId(digits.replace(/(\d{3})(?=\d)/g, '$1 '));
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && handleQuickConnect()}
-                placeholder="Enter friend's 9-digit ID (e.g. 814 209 663)"
-                className="w-full rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-wider text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-72"
+                placeholder="Enter 9-digit ID (e.g. 814 209 663)"
+                className="w-full rounded-xl border border-white/15 bg-obsidian/90 py-2.5 pl-10 pr-3.5 font-mono text-sm tracking-wider text-white placeholder-slate-500 transition focus:border-[#0A7AFF] focus:shadow-[0_0_0_3px_rgba(10,122,255,0.2)] focus:outline-none sm:w-80"
               />
             </div>
             <button
@@ -608,13 +620,13 @@ export default function App() {
                       </div>
                       <div>
                         <h3 className="font-semibold text-white">{device.name}</h3>
-                        <p className="text-xs text-slate-400">{device.osVersion}</p>
+                        <p className="text-xs text-slate-400">Saved computer · Ready to connect</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        {device.latencyMs} ms
+                        Saved
                       </span>
                       <button
                         onClick={() => handleRemoveDevice(device.id)}
@@ -627,28 +639,21 @@ export default function App() {
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-slate-300 ring-1 ring-white/5">
+                    <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-slate-200 ring-1 ring-white/10">
                       ID: {formatDeviceId(device.id)}
                     </span>
-                    <span className="rounded-md bg-white/5 px-2.5 py-1 font-mono text-slate-300 ring-1 ring-white/5">
-                      {device.fpsCap} FPS
-                    </span>
                     <span className="rounded-md bg-[#0A7AFF]/15 px-2.5 py-1 font-medium text-[#60A5FA] ring-1 ring-[#0A7AFF]/25">
-                      {device.mode === 'adb-turbo'
-                        ? 'ADB Turbo'
-                        : device.mode === 'relay-e2ee'
-                        ? 'Blind Relay'
-                        : 'P2P QUIC'}
+                      HD Screen &amp; Control
                     </span>
                   </div>
 
                   <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-                    <span className="flex items-center gap-1 text-[11px] text-slate-400">
-                      <Lock className="h-3 w-3 text-emerald-400" /> Ed25519 pinned
+                    <span className="flex items-center gap-1 text-[11px] text-emerald-400/90">
+                      <Lock className="h-3 w-3" /> Private &amp; Encrypted
                     </span>
                     <button
                       onClick={() => setPairingDevice(device)}
-                      className="rounded-xl bg-white/10 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-gradient-to-r hover:from-[#0A7AFF] hover:to-[#2563EB] hover:shadow-[0_4px_16px_rgba(10,122,255,0.35)]"
+                      className="rounded-xl bg-gradient-to-r from-[#0A7AFF] to-[#2563EB] px-4 py-1.5 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(10,122,255,0.3)] transition hover:brightness-110"
                     >
                       Connect
                     </button>
