@@ -152,7 +152,7 @@ export function SessionOverlay({
           try {
             const frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
               'capture_screen_jpeg',
-              { maxWidth: 1920, quality: 86 }
+              { maxWidth: 1920, quality: 92 }
             );
             if (!stopped && frame?.jpeg) {
               const sentOk = onSendControlRef.current({
@@ -580,21 +580,58 @@ export function SessionOverlay({
                   </button>
                 </>
               ) : (
-                <div className="flex flex-col items-center gap-4">
-                  <Monitor className="h-14 w-14 text-emerald-400" />
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-4 py-1.5 text-xs font-semibold text-emerald-300">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                      Sharing Your Screen · {formatDuration(elapsedSeconds)} (Started {startedAtLabel})
-                    </span>
+                <div className="studio-card w-full max-w-md rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/[0.08] via-[#0E1729]/95 to-[#0A1120]/95 p-7 text-center shadow-[0_24px_60px_-15px_rgba(16,185,129,0.25)]">
+                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 ring-1 ring-emerald-400/35">
+                    <Monitor className="h-7 w-7 text-emerald-400" />
+                  </div>
+                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-400/30">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                    Live · Sharing Entire Screen
+                  </span>
+                  <h3 className="mt-3 text-lg font-bold text-white">
+                    Connected with {device.name}
+                  </h3>
+                  <p className="mt-1 font-mono text-2xl font-extrabold tracking-wider text-[#7DD3FC]">
+                    {formatDuration(elapsedSeconds)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Started at {startedAtLabel}
+                  </p>
+
+                  <div className="mt-5 grid grid-cols-2 gap-2.5 text-left text-xs">
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">Control</p>
+                      <p className="mt-0.5 font-semibold text-white">
+                        {permissions.controlInput ? 'Mouse & Keyboard' : 'View Only'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">Privacy</p>
+                      <p className="mt-0.5 font-semibold text-emerald-300">Encrypted</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 flex items-center gap-2.5">
+                    <button
+                      onClick={() => onTogglePermission('privacyCurtain')}
+                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
+                        permissions.privacyCurtain
+                          ? 'border-violetGlow/40 bg-violetGlow/20 text-violetGlow'
+                          : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                      }`}
+                    >
+                      <EyeOff className="h-3.5 w-3.5" />
+                      {permissions.privacyCurtain ? 'Unhide Screen' : 'Hide Screen'}
+                    </button>
                     <button
                       onClick={() => {
                         hostStreamRef.current?.getTracks().forEach((t) => t.stop());
                         setHostSharing(false);
                         onDisconnect();
                       }}
-                      className="rounded-xl bg-rose-500/20 px-4 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/35"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(244,63,94,0.35)] transition hover:bg-rose-400"
                     >
+                      <PhoneOff className="h-3.5 w-3.5" />
                       Stop Sharing
                     </button>
                   </div>

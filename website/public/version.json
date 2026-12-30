@@ -1,16 +1,16 @@
 {
-  "version": "0.2.44",
+  "version": "0.2.45",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.44",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.45",
   "notes": [
-    "IntekDesk v0.2.44 — Clean minimalist split Share/Connect layout, compact Recent Devices rows, and Light/Dark theme toggle."
+    "IntekDesk v0.2.45 — Upgrades stream clarity to JPEG 92 and redesigns the Host live-sharing card with timer, control status, and quick Privacy/Stop controls."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.44/IntekDesk_0.2.44_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.44",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.44/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.44/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.44"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.45/IntekDesk_0.2.45_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.45",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.45/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.45/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.45"
   }
 }
