@@ -236,6 +236,7 @@ mod win_key_hook {
     const WM_SYSKEYUP: usize = 0x0105;
     const LLKHF_INJECTED: u32 = 0x0000_0010;
     const GA_ROOT: u32 = 2;
+    const GA_ROOTOWNER: u32 = 3;
 
     #[repr(C)]
     struct KbdLlHookStruct {
@@ -268,6 +269,7 @@ mod win_key_hook {
         fn CallNextHookEx(hhk: isize, n_code: i32, w_param: usize, l_param: isize) -> isize;
         fn GetForegroundWindow() -> isize;
         fn GetAncestor(hwnd: isize, ga_flags: u32) -> isize;
+        fn GetWindowThreadProcessId(hwnd: isize, lpdw_process_id: *mut u32) -> u32;
         fn GetMessageW(
             lp_msg: *mut Msg,
             hwnd: isize,
@@ -301,7 +303,16 @@ mod win_key_hook {
                 let target_hwnd = MAIN_HWND.load(Ordering::Relaxed);
                 let fg = GetForegroundWindow();
                 let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
-                if target_hwnd != 0 && (fg == target_hwnd || fg_root == target_hwnd) {
+                let fg_owner = if fg != 0 { GetAncestor(fg, GA_ROOTOWNER) } else { 0 };
+                let mut fg_pid: u32 = 0;
+                if fg != 0 {
+                    GetWindowThreadProcessId(fg, &mut fg_pid);
+                }
+                let is_our_window = fg != 0
+                    && ((target_hwnd != 0
+                        && (fg == target_hwnd || fg_root == target_hwnd || fg_owner == target_hwnd))
+                        || fg_pid == std::process::id());
+                if is_our_window {
                     let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
                     let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
                     if down || up {
@@ -317,7 +328,10 @@ mod win_key_hook {
     }
 
     pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
-        if let Some(win) = app.get_webview_window("main") {
+        if let Some(win) = app
+            .get_webview_window("main")
+            .or_else(|| app.webview_windows().values().next().cloned())
+        {
             if let Ok(hwnd) = win.hwnd() {
                 MAIN_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
             }
@@ -330,7 +344,10 @@ mod win_key_hook {
             let app_clone = app.clone();
             std::thread::spawn(move || {
                 while let Ok((vk, down)) = rx.recv() {
-                    if let Some(win) = app_clone.get_webview_window("main") {
+                    if let Some(win) = app_clone
+                        .get_webview_window("main")
+                        .or_else(|| app_clone.webview_windows().values().next().cloned())
+                    {
                         let js = format!(
                             "window.__onRemoteWinKey && window.__onRemoteWinKey({vk}, {down});"
                         );

@@ -93,6 +93,7 @@ extern "system" {
     fn ReleaseDC(hwnd: Handle, hdc: Handle) -> i32;
     fn SetCursorPos(x: i32, y: i32) -> i32;
     fn SendInput(c_inputs: u32, p_inputs: *const Input, cb_size: i32) -> u32;
+    fn MapVirtualKeyW(u_code: u32, u_map_type: u32) -> u32;
     fn LockWorkStation() -> i32;
 }
 
@@ -250,12 +251,13 @@ fn send_key(vk: u16, up: bool) -> Result<(), PlatformError> {
     if extended {
         flags |= KEYEVENTF_EXTENDEDKEY;
     }
+    let scan = unsafe { MapVirtualKeyW(vk as u32, 0) } as u16;
     let input = Input {
         input_type: INPUT_KEYBOARD,
         data: InputUnion {
             ki: KeybdInput {
                 w_vk: vk,
-                w_scan: 0,
+                w_scan: scan,
                 dw_flags: flags,
                 time: 0,
                 dw_extra_info: 0,

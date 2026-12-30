@@ -306,30 +306,63 @@ export function SessionOverlay({
     }
 
     winObj.__onRemoteWinKey = (keycode: number, down: boolean) => {
+      if (down) {
+        pressedKeys.add(keycode);
+      } else {
+        pressedKeys.delete(keycode);
+      }
       onSendControlRef.current({ kind: down ? 'key_down' : 'key_up', keycode });
     };
     void tauri?.invoke?.('set_capture_win_key', { enabled: true }).catch(() => {});
+
+    const pressedKeys = new Set<number>();
+    const releaseAllModifiers = () => {
+      const toRelease = new Set<number>([...pressedKeys, 16, 17, 18, 91, 92]);
+      pressedKeys.clear();
+      toRelease.forEach((code) => {
+        onSendControlRef.current({ kind: 'key_up', keycode: code });
+      });
+    };
+
+    // Clear any stale modifier keys on the remote PC when control starts
+    releaseAllModifiers();
 
     const isEditable = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName;
       return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
     };
+    const isModifier = (code: number) =>
+      code === 16 || code === 17 || code === 18 || code === 91 || code === 92;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (isEditable(e.target)) return;
       e.preventDefault();
+      if (e.repeat && isModifier(e.keyCode)) return;
+      pressedKeys.add(e.keyCode);
       onSendControlRef.current({ kind: 'key_down', keycode: e.keyCode });
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (isEditable(e.target)) return;
       e.preventDefault();
+      pressedKeys.delete(e.keyCode);
       onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
     };
+    const onBlur = () => releaseAllModifiers();
+    const onVisibility = () => {
+      if (document.hidden) releaseAllModifiers();
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+      releaseAllModifiers();
       delete winObj.__onRemoteWinKey;
       void tauri?.invoke?.('set_capture_win_key', { enabled: false }).catch(() => {});
     };
@@ -755,16 +788,6 @@ export function SessionOverlay({
                   dx: Math.sign(-e.deltaX),
                   dy: Math.sign(-e.deltaY),
                 });
-              }}
-              onKeyDown={(e) => {
-                if (!permissions.controlInput) return;
-                e.preventDefault();
-                onSendControlRef.current({ kind: 'key_down', keycode: e.keyCode });
-              }}
-              onKeyUp={(e) => {
-                if (!permissions.controlInput) return;
-                e.preventDefault();
-                onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
               }}
               className={`h-full w-full touch-none cursor-default select-none outline-none ${
                 fitMode === 'fill' ? 'object-fill' : 'object-contain'

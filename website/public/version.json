@@ -1,16 +1,16 @@
 {
-  "version": "0.2.51",
+  "version": "0.2.52",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.51",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.52",
   "notes": [
-    "IntekDesk v0.2.51 — Captures physical Windows key to open Start Menu on the remote PC instead of local PC, and upgrades default stream quality to Ultra HD (1080p, Q90)."
+    "IntekDesk v0.2.52 — Fixes stuck Win/modifier keys causing shortcuts instead of typing, removes duplicate key listeners, and improves foreground window detection for the Windows key hook."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.51/IntekDesk_0.2.51_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.51",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.51/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.51/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.51"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.52/IntekDesk_0.2.52_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.52",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.52/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.52/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.52"
   }
 }
