@@ -1,16 +1,16 @@
 {
-  "version": "0.2.54",
+  "version": "0.2.55",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.54",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.55",
   "notes": [
-    "IntekDesk v0.2.54 — Fixes receiver screen freezing/lagging with non-cancelling frame decode, adaptive network backpressure, and idle frame deduplication."
+    "IntekDesk v0.2.55 — Fixes receiver frame decoder cancellation bug and tightens WebSocket backpressure to eliminate freezing and multi-second lag."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.54/IntekDesk_0.2.54_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.54",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.54/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.54/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.54"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.55/IntekDesk_0.2.55_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.55",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.55/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.55/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.55"
   }
 }

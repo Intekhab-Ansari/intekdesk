@@ -158,12 +158,14 @@ export function SessionOverlay({
           const qPreset = streamQualityRef.current;
           let captureArgs =
             qPreset === 'ultra'
-              ? { maxWidth: 1920, quality: 82 }
+              ? { maxWidth: 1920, quality: 80 }
               : qPreset === 'balanced'
-              ? { maxWidth: 1600, quality: 76 }
-              : { maxWidth: 1280, quality: 68 };
-          if (congestedStreak > 0) {
-            captureArgs = { maxWidth: 1280, quality: 66 };
+              ? { maxWidth: 1440, quality: 74 }
+              : { maxWidth: 1280, quality: 65 };
+          if (congestedStreak >= 2) {
+            captureArgs = { maxWidth: 1024, quality: 58 };
+          } else if (congestedStreak === 1) {
+            captureArgs = { maxWidth: 1280, quality: 65 };
           }
           let sentOk: boolean | void = true;
           try {
@@ -256,6 +258,14 @@ export function SessionOverlay({
 
   const decodingRef = useRef(false);
   const latestFrameRef = useRef<RemoteFrame | null>(null);
+  const unmountedRef = useRef(false);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!remoteFrame) {
@@ -266,10 +276,9 @@ export function SessionOverlay({
     latestFrameRef.current = remoteFrame;
     if (decodingRef.current) return;
 
-    let unmounted = false;
     const decodeNext = () => {
       const next = latestFrameRef.current;
-      if (!next || unmounted) {
+      if (!next || unmountedRef.current) {
         decodingRef.current = false;
         return;
       }
@@ -277,7 +286,7 @@ export function SessionOverlay({
       const preloader = new Image();
       preloader.src = next.dataUrl;
       const finish = () => {
-        if (unmounted) {
+        if (unmountedRef.current) {
           decodingRef.current = false;
           return;
         }
@@ -292,10 +301,6 @@ export function SessionOverlay({
     };
 
     decodeNext();
-    return () => {
-      unmounted = true;
-      decodingRef.current = false;
-    };
   }, [remoteFrame]);
 
   useEffect(() => {
