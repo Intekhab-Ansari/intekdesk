@@ -152,7 +152,7 @@ export function SessionOverlay({
           try {
             const frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
               'capture_screen_jpeg',
-              { maxWidth: 1920, quality: 92 }
+              { maxWidth: 1600, quality: 75 }
             );
             if (!stopped && frame?.jpeg) {
               const sentOk = onSendControlRef.current({
@@ -491,8 +491,22 @@ export function SessionOverlay({
             <span className="hidden md:inline">Settings</span>
           </button>
           {role === 'viewer' && (
-            <button
-              onClick={() => setFitMode((m) => (m === 'fit' ? 'fill' : 'fit'))}
+            <>
+              <button
+                onClick={() => {
+                  onSendControlRef.current({ kind: 'key_down', keycode: 91 });
+                  window.setTimeout(() => {
+                    onSendControlRef.current({ kind: 'key_up', keycode: 91 });
+                  }, 40);
+                }}
+                title="Open Start Menu on Remote PC"
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <Monitor className="h-3.5 w-3.5 text-[#5BA8FF]" />
+                <span>Win Key</span>
+              </button>
+              <button
+                onClick={() => setFitMode((m) => (m === 'fit' ? 'fill' : 'fit'))}
               title={fitMode === 'fit' ? 'Stretch to Fill Screen' : 'Keep Original Aspect Ratio'}
               className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
                 fitMode === 'fill'
@@ -503,6 +517,7 @@ export function SessionOverlay({
               <Scan className="h-3.5 w-3.5" />
               <span>{fitMode === 'fill' ? 'Fill' : 'Fit'}</span>
             </button>
+            </>
           )}
           <button
             onClick={() => void toggleFullscreen()}

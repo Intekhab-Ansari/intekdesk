@@ -1,16 +1,16 @@
 {
-  "version": "0.2.45",
+  "version": "0.2.46",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.45",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.46",
   "notes": [
-    "IntekDesk v0.2.45 — Upgrades stream clarity to JPEG 92 and redesigns the Host live-sharing card with timer, control status, and quick Privacy/Stop controls."
+    "IntekDesk v0.2.46 — Tunes frame size (1600px, JPEG 75) so live video never freezes under WebSocket backpressure, and adds a 'Win Key' toolbar button for the remote Start Menu."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.45/IntekDesk_0.2.45_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.45",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.45/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.45/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.45"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.46/IntekDesk_0.2.46_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.46",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.46/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.46/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.46"
   }
 }
