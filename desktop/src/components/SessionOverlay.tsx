@@ -27,6 +27,7 @@ import { Device, SessionPermissions } from '../types';
 interface SessionOverlayProps {
   device: Device;
   role?: 'viewer' | 'host';
+  p2pConnected?: boolean;
   permissions: SessionPermissions;
   remoteFrame: RemoteFrame | null;
   onSendControl: (payload: Record<string, unknown>) => boolean | void;
@@ -37,6 +38,7 @@ interface SessionOverlayProps {
 export function SessionOverlay({
   device,
   role = 'viewer',
+  p2pConnected = false,
   permissions,
   remoteFrame,
   onSendControl,
@@ -570,8 +572,19 @@ export function SessionOverlay({
           <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-200 sm:inline">
             {permissions.controlInput ? 'Control On' : 'View Only'}
           </span>
-          <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-            <Lock className="h-3 w-3" /> Private
+          <span
+            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+              p2pConnected
+                ? 'bg-emerald-500/15 text-emerald-300'
+                : 'bg-amber-500/15 text-amber-300'
+            }`}
+            title={
+              p2pConnected
+                ? 'Direct Peer-to-Peer Encrypted (0% relay bandwidth)'
+                : 'Encrypted Relay Fallback'
+            }
+          >
+            <Lock className="h-3 w-3" /> {p2pConnected ? 'P2P Direct' : 'Relay'}
           </span>
 
           <span className="h-3.5 w-px bg-white/15" />

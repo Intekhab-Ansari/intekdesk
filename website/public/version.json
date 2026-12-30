@@ -1,16 +1,16 @@
 {
-  "version": "0.2.56",
+  "version": "0.2.57",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.56",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.57",
   "notes": [
-    "IntekDesk v0.2.56 — Adds end-to-end frame ACK flow control (max 2 in-flight frames) and RTT-adaptive quality scaling so the receiver never falls behind or freezes."
+    "IntekDesk v0.2.57 — Adds direct Peer-to-Peer WebRTC DataChannels for video & control (0% Render bandwidth during P2P, with automatic relay fallback)."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.56/IntekDesk_0.2.56_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.56",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.56/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.56/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.56"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.57/IntekDesk_0.2.57_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.57",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.57/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.57/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.57"
   }
 }

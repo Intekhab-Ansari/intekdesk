@@ -52,6 +52,7 @@ export function useRelayClient(
   const [incomingRequest, setIncomingRequest] = useState<IncomingConnectRequest | null>(null);
   const [outgoingState, setOutgoingState] = useState<OutgoingConnectState | null>(null);
   const [remoteFrame, setRemoteFrame] = useState<RemoteFrame | null>(null);
+  const [p2pConnected, setP2pConnected] = useState(false);
   const frameStatsRef = useRef<{ lastTs: number; count: number; fps: number }>({
     lastTs: Date.now(),
     count: 0,
@@ -59,6 +60,13 @@ export function useRelayClient(
   });
 
   const wsRef = useRef<WebSocket | null>(null);
+  const p2pRef = useRef<{
+    peerId: string;
+    pc: RTCPeerConnection;
+    controlDc: RTCDataChannel | null;
+    videoDc: RTCDataChannel | null;
+    pendingIce: RTCIceCandidateInit[];
+  } | null>(null);
   const outgoingStateRef = useRef<OutgoingConnectState | null>(null);
   outgoingStateRef.current = outgoingState;
   const onAcceptedRef = useRef(onAccepted);
@@ -76,6 +84,244 @@ export function useRelayClient(
     ws.send(JSON.stringify(payload));
     return true;
   }, []);
+
+  const closeP2p = useCallback(() => {
+    const cur = p2pRef.current;
+    if (cur) {
+      try {
+        cur.controlDc?.close();
+      } catch {
+        // ignore
+      }
+      try {
+        cur.videoDc?.close();
+      } catch {
+        // ignore
+      }
+      try {
+        cur.pc.close();
+      } catch {
+        // ignore
+      }
+      p2pRef.current = null;
+    }
+    setP2pConnected(false);
+  }, []);
+
+  const handleIncomingPayload = useCallback(
+    (fromId: string, p: Record<string, unknown>) => {
+      if (p.kind === 'frame' && typeof p.jpeg === 'string') {
+        if (outgoingStateRef.current?.status === 'waiting') {
+          setOutgoingState(null);
+          onAcceptedRef.current(String(fromId || outgoingStateRef.current.targetId), 'viewer');
+        }
+        const stats = frameStatsRef.current;
+        stats.count += 1;
+        const now = Date.now();
+        if (now - stats.lastTs >= 1000) {
+          stats.fps = Math.round((stats.count * 1000) / (now - stats.lastTs));
+          stats.count = 0;
+          stats.lastTs = now;
+        }
+        setRemoteFrame({
+          dataUrl: `data:image/jpeg;base64,${p.jpeg}`,
+          width: Number(p.w) || 540,
+          height: Number(p.h) || 1200,
+          fps: stats.fps || 10,
+          seq: typeof p.seq === 'number' ? p.seq : undefined,
+        });
+      } else if (p.kind === 'frame_ack' && typeof p.seq === 'number') {
+        window.dispatchEvent(new CustomEvent('intekdesk-frame-ack', { detail: p.seq }));
+      } else if (
+        p.kind === 'mouse_move' ||
+        p.kind === 'mouse_down' ||
+        p.kind === 'mouse_up' ||
+        p.kind === 'tap' ||
+        p.kind === 'wheel' ||
+        p.kind === 'key_down' ||
+        p.kind === 'key_up'
+      ) {
+        const tauri = (
+          window as unknown as {
+            __TAURI_INTERNALS__?: {
+              invoke?: (cmd: string, args: Record<string, unknown>) => Promise<unknown>;
+            };
+          }
+        ).__TAURI_INTERNALS__;
+        tauri
+          ?.invoke?.('inject_remote_input', {
+            kind: String(p.kind),
+            nx: typeof p.nx === 'number' ? p.nx : null,
+            ny: typeof p.ny === 'number' ? p.ny : null,
+            button: typeof p.button === 'number' ? p.button : null,
+            dx: typeof p.dx === 'number' ? p.dx : null,
+            dy: typeof p.dy === 'number' ? p.dy : null,
+            keycode: typeof p.keycode === 'number' ? p.keycode : null,
+          })
+          .catch(() => {});
+      }
+    },
+    []
+  );
+
+  const wireDataChannel = useCallback(
+    (dc: RTCDataChannel, peerId: string) => {
+      dc.onopen = () => {
+        const cur = p2pRef.current;
+        if (cur && (cur.controlDc?.readyState === 'open' || cur.videoDc?.readyState === 'open')) {
+          setP2pConnected(true);
+        }
+      };
+      dc.onclose = () => {
+        const cur = p2pRef.current;
+        if (cur && cur.controlDc?.readyState !== 'open' && cur.videoDc?.readyState !== 'open') {
+          setP2pConnected(false);
+        }
+      };
+      dc.onmessage = (ev) => {
+        try {
+          const p = JSON.parse(String(ev.data)) as Record<string, unknown>;
+          handleIncomingPayload(peerId, p);
+        } catch {
+          // ignore
+        }
+      };
+    },
+    [handleIncomingPayload]
+  );
+
+  const createPeerConnection = useCallback(
+    (peerId: string) => {
+      closeP2p();
+      const pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+        ],
+      });
+      const entry = {
+        peerId: peerId.replace(/[-\s]/g, ''),
+        pc,
+        controlDc: null as RTCDataChannel | null,
+        videoDc: null as RTCDataChannel | null,
+        pendingIce: [] as RTCIceCandidateInit[],
+      };
+      p2pRef.current = entry;
+
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          sendJson({
+            type: 'RelayData',
+            from_id: myDeviceId,
+            to_id: peerId,
+            ciphertext_hex: JSON.stringify({
+              kind: 'webrtc_ice',
+              candidate: ev.candidate.toJSON(),
+            }),
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
+          setP2pConnected(false);
+        }
+      };
+
+      return entry;
+    },
+    [closeP2p, myDeviceId, sendJson]
+  );
+
+  const startP2pHost = useCallback(
+    async (peerId: string) => {
+      try {
+        const entry = createPeerConnection(peerId);
+        const controlDc = entry.pc.createDataChannel('control', { ordered: true });
+        const videoDc = entry.pc.createDataChannel('video', { ordered: true });
+        entry.controlDc = controlDc;
+        entry.videoDc = videoDc;
+        wireDataChannel(controlDc, peerId);
+        wireDataChannel(videoDc, peerId);
+
+        const offer = await entry.pc.createOffer();
+        await entry.pc.setLocalDescription(offer);
+        sendJson({
+          type: 'RelayData',
+          from_id: myDeviceId,
+          to_id: peerId,
+          ciphertext_hex: JSON.stringify({
+            kind: 'webrtc_offer',
+            sdp: offer.sdp,
+          }),
+        });
+      } catch {
+        closeP2p();
+      }
+    },
+    [closeP2p, createPeerConnection, myDeviceId, sendJson, wireDataChannel]
+  );
+
+  const handleWebRtcSignal = useCallback(
+    async (fromId: string, p: Record<string, unknown>) => {
+      try {
+        if (p.kind === 'webrtc_offer' && typeof p.sdp === 'string') {
+          const entry = createPeerConnection(fromId);
+          entry.pc.ondatachannel = (ev) => {
+            if (ev.channel.label === 'control') {
+              entry.controlDc = ev.channel;
+            } else if (ev.channel.label === 'video') {
+              entry.videoDc = ev.channel;
+            }
+            wireDataChannel(ev.channel, fromId);
+          };
+          await entry.pc.setRemoteDescription({ type: 'offer', sdp: p.sdp });
+          for (const ice of entry.pendingIce.splice(0)) {
+            await entry.pc.addIceCandidate(ice).catch(() => {});
+          }
+          const answer = await entry.pc.createAnswer();
+          await entry.pc.setLocalDescription(answer);
+          sendJson({
+            type: 'RelayData',
+            from_id: myDeviceId,
+            to_id: fromId,
+            ciphertext_hex: JSON.stringify({
+              kind: 'webrtc_answer',
+              sdp: answer.sdp,
+            }),
+          });
+        } else if (p.kind === 'webrtc_answer' && typeof p.sdp === 'string') {
+          const cur = p2pRef.current;
+          if (cur && cur.peerId === fromId.replace(/[-\s]/g, '')) {
+            await cur.pc.setRemoteDescription({ type: 'answer', sdp: p.sdp });
+            for (const ice of cur.pendingIce.splice(0)) {
+              await cur.pc.addIceCandidate(ice).catch(() => {});
+            }
+          }
+        } else if (p.kind === 'webrtc_ice' && p.candidate && typeof p.candidate === 'object') {
+          const cur = p2pRef.current;
+          if (cur && cur.peerId === fromId.replace(/[-\s]/g, '')) {
+            const cand = p.candidate as RTCIceCandidateInit;
+            if (cur.pc.remoteDescription) {
+              await cur.pc.addIceCandidate(cand).catch(() => {});
+            } else {
+              cur.pendingIce.push(cand);
+            }
+          }
+        }
+      } catch {
+        // fallback to relay automatically
+      }
+    },
+    [createPeerConnection, myDeviceId, sendJson, wireDataChannel]
+  );
+
+  const handleIncomingRef = useRef(handleIncomingPayload);
+  handleIncomingRef.current = handleIncomingPayload;
+  const handleWebRtcRef = useRef(handleWebRtcSignal);
+  handleWebRtcRef.current = handleWebRtcSignal;
+  const closeP2pRef = useRef(closeP2p);
+  closeP2pRef.current = closeP2p;
 
   useEffect(() => {
     let cancelled = false;
@@ -143,58 +389,18 @@ export function useRelayClient(
               }
             } else if (msg.type === 'RelayData') {
               const raw = String(msg.ciphertext_hex || '');
+              const fromId = String(msg.from_id || '');
               if (raw.startsWith('{')) {
                 try {
-                  const p = JSON.parse(raw);
-                  if (p.kind === 'frame' && typeof p.jpeg === 'string') {
-                    if (outgoingStateRef.current?.status === 'waiting') {
-                      setOutgoingState(null);
-                      onAcceptedRef.current(String(msg.from_id || outgoingStateRef.current.targetId), 'viewer');
-                    }
-                    const stats = frameStatsRef.current;
-                    stats.count += 1;
-                    const now = Date.now();
-                    if (now - stats.lastTs >= 1000) {
-                      stats.fps = Math.round((stats.count * 1000) / (now - stats.lastTs));
-                      stats.count = 0;
-                      stats.lastTs = now;
-                    }
-                    setRemoteFrame({
-                      dataUrl: `data:image/jpeg;base64,${p.jpeg}`,
-                      width: Number(p.w) || 540,
-                      height: Number(p.h) || 1200,
-                      fps: stats.fps || 10,
-                      seq: typeof p.seq === 'number' ? p.seq : undefined,
-                    });
-                  } else if (p.kind === 'frame_ack' && typeof p.seq === 'number') {
-                    window.dispatchEvent(
-                      new CustomEvent('intekdesk-frame-ack', { detail: p.seq })
-                    );
-                  } else if (
-                    p.kind === 'mouse_move' ||
-                    p.kind === 'mouse_down' ||
-                    p.kind === 'mouse_up' ||
-                    p.kind === 'tap' ||
-                    p.kind === 'wheel' ||
-                    p.kind === 'key_down' ||
-                    p.kind === 'key_up'
+                  const p = JSON.parse(raw) as Record<string, unknown>;
+                  if (
+                    p.kind === 'webrtc_offer' ||
+                    p.kind === 'webrtc_answer' ||
+                    p.kind === 'webrtc_ice'
                   ) {
-                    const tauri = (
-                      window as unknown as {
-                        __TAURI_INTERNALS__?: {
-                          invoke?: (cmd: string, args: Record<string, unknown>) => Promise<unknown>;
-                        };
-                      }
-                    ).__TAURI_INTERNALS__;
-                    tauri?.invoke?.('inject_remote_input', {
-                      kind: String(p.kind),
-                      nx: typeof p.nx === 'number' ? p.nx : null,
-                      ny: typeof p.ny === 'number' ? p.ny : null,
-                      button: typeof p.button === 'number' ? p.button : null,
-                      dx: typeof p.dx === 'number' ? p.dx : null,
-                      dy: typeof p.dy === 'number' ? p.dy : null,
-                      keycode: typeof p.keycode === 'number' ? p.keycode : null,
-                    }).catch(() => {});
+                    void handleWebRtcRef.current(fromId, p);
+                  } else {
+                    handleIncomingRef.current(fromId, p);
                   }
                 } catch {
                   // Ignore non-JSON or encrypted relay payloads
@@ -203,6 +409,7 @@ export function useRelayClient(
             } else if (msg.type === 'IdConflict' && typeof msg.assigned_id === 'string') {
               onIdAssignedRef.current?.(msg.assigned_id);
             } else if (msg.type === 'SessionEnd') {
+              closeP2pRef.current();
               setRemoteFrame(null);
               onRemoteEndRef.current(String(msg.from_id || ''));
             }
@@ -303,14 +510,16 @@ export function useRelayClient(
             reason: null,
           });
         }, 400);
+        void startP2pHost(callerId);
         onAcceptedRef.current(callerId, 'host');
       }
     },
-    [incomingRequest, myDeviceId, sendJson]
+    [incomingRequest, myDeviceId, sendJson, startP2pHost]
   );
 
   const sendSessionEnd = useCallback(
     (peerId: string) => {
+      closeP2p();
       setRemoteFrame(null);
       sendJson({
         type: 'SessionEnd',
@@ -318,11 +527,28 @@ export function useRelayClient(
         to_id: peerId,
       });
     },
-    [myDeviceId, sendJson]
+    [closeP2p, myDeviceId, sendJson]
   );
 
   const sendRelayControl = useCallback(
     (peerId: string, payload: Record<string, unknown>) => {
+      const p2p = p2pRef.current;
+      const normPeer = peerId.replace(/[-\s]/g, '');
+      if (p2p && p2p.peerId === normPeer) {
+        const dc = payload.kind === 'frame' ? p2p.videoDc : p2p.controlDc;
+        if (dc && dc.readyState === 'open') {
+          if (payload.kind === 'frame' && dc.bufferedAmount > 256 * 1024) {
+            return false;
+          }
+          try {
+            dc.send(JSON.stringify(payload));
+            return true;
+          } catch {
+            // fall through to relay
+          }
+        }
+      }
+
       const ws = wsRef.current;
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         return false;
@@ -350,6 +576,7 @@ export function useRelayClient(
     incomingRequest,
     outgoingState,
     remoteFrame,
+    p2pConnected,
     updateRelayUrl,
     requestConnection,
     respondToIncoming,

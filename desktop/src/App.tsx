@@ -221,6 +221,7 @@ export default function App() {
     incomingRequest,
     outgoingState,
     remoteFrame,
+    p2pConnected,
     updateRelayUrl,
     requestConnection,
     respondToIncoming,
@@ -953,6 +954,7 @@ cargo run -p intekdesk-server --release`}
         <SessionOverlay
           device={activeDevice}
           role={sessionRole}
+          p2pConnected={p2pConnected}
           permissions={permissions}
           remoteFrame={remoteFrame}
           onSendControl={(payload) => sendRelayControl(activeDevice.id, payload)}
