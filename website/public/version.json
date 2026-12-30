@@ -1,16 +1,16 @@
 {
-  "version": "0.2.48",
+  "version": "0.2.49",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.48",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.49",
   "notes": [
-    "IntekDesk v0.2.48 — Uses Ctrl+Esc for the remote 'Win Key' toolbar button so the Start Menu reliably opens on the remote PC."
+    "IntekDesk v0.2.49 — Fixes Light Mode contrast on Saved Devices heading, Search box, + Add button, Privacy & Activity, and Connection Settings."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.48/IntekDesk_0.2.48_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.48",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.48/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.48/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.48"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/IntekDesk_0.2.49_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.49",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.49"
   }
 }

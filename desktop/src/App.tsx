@@ -624,26 +624,36 @@ export default function App() {
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold text-white">Saved Devices</h2>
-                <p className="text-xs text-slate-400">
+                <h2 className={`text-lg font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                  Saved Devices
+                </h2>
+                <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                   Devices you connected with recently
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                   <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search devices…"
-                    className="rounded-xl border border-white/10 bg-surface/80 py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-cyanGlow/50 focus:outline-none"
+                    className={`rounded-xl border py-2 pl-9 pr-3 text-sm transition focus:border-[#0A7AFF] focus:outline-none ${
+                      isLight
+                        ? 'border-slate-200 bg-white text-slate-900 placeholder-slate-400 shadow-sm'
+                        : 'border-white/10 bg-[#111827] text-white placeholder-slate-500'
+                    }`}
                   />
                 </div>
                 <button
                   onClick={() => handleQuickConnect()}
-                  className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10"
+                  className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-medium transition ${
+                    isLight
+                      ? 'border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50'
+                      : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
+                  }`}
                 >
-                  <Plus className="h-4 w-4 text-cyanGlow" /> Add
+                  <Plus className="h-4 w-4 text-[#0A7AFF]" /> Add
                 </button>
               </div>
             </div>
@@ -740,21 +750,25 @@ export default function App() {
 
         {tab === 'security' && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-white">Security & Audit Log</h2>
-            <div className="glass-card rounded-2xl p-5">
-              <div className="mb-4 flex items-center gap-2 text-sm font-medium text-emerald-400">
+            <h2 className={`text-xl font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              Privacy &amp; Activity
+            </h2>
+            <div className="studio-card rounded-2xl p-5">
+              <div className="mb-4 flex items-center gap-2 text-sm font-medium text-emerald-500">
                 <ShieldCheck className="h-5 w-5" />
-                Zero-Trust Mode Active — Noise_XX_25519_ChaChaPoly_BLAKE2s
+                Private Encrypted Connections Active
               </div>
-              <div className="divide-y divide-white/10">
+              <div className={`divide-y ${isLight ? 'divide-slate-200' : 'divide-white/10'}`}>
                 {INITIAL_AUDIT_LOG.map((entry) => (
                   <div
                     key={entry.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
                   >
                     <div>
-                      <p className="font-medium text-white">{entry.device}</p>
-                      <p className="text-slate-400">{entry.event}</p>
+                      <p className={`font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                        {entry.device}
+                      </p>
+                      <p className={isLight ? 'text-slate-500' : 'text-slate-400'}>{entry.event}</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <span
@@ -779,22 +793,28 @@ export default function App() {
 
         {tab === 'server' && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-white">Self-Hosted Signaling & Relay</h2>
-            <div className="glass-card space-y-4 rounded-2xl p-5 text-sm text-slate-300">
-              <p className="text-slate-400">
-                Run your own blind encrypted relay in one command so IntekDesk has
-                <strong className="text-white"> zero time limits</strong> and zero third-party dependency.
+            <h2 className={`text-xl font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              Connection Settings
+            </h2>
+            <div className="studio-card space-y-4 rounded-2xl p-5 text-sm">
+              <p className={isLight ? 'text-slate-600' : 'text-slate-400'}>
+                By default, IntekDesk connects through our fast cloud server with{' '}
+                <strong className={isLight ? 'text-slate-900' : 'text-white'}>no time limits</strong>.
               </p>
               <div className="space-y-2">
-                <label className="block text-xs font-medium uppercase tracking-wider text-slate-400">
-                  Relay WebSocket Endpoint
+                <label className={`block text-xs font-medium uppercase tracking-wider ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  Server Address
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <input
                     value={relayInput}
                     onChange={(e) => setRelayInput(e.target.value)}
-                    placeholder="ws://127.0.0.1:21117"
-                    className="flex-1 rounded-xl border border-white/15 bg-obsidian px-3.5 py-2 font-mono text-xs text-white focus:border-[#0A7AFF] focus:outline-none"
+                    placeholder="wss://intekdesk-relay.onrender.com"
+                    className={`flex-1 rounded-xl border px-3.5 py-2 font-mono text-xs focus:border-[#0A7AFF] focus:outline-none ${
+                      isLight
+                        ? 'border-slate-200 bg-slate-50 text-slate-900'
+                        : 'border-white/15 bg-obsidian text-white'
+                    }`}
                   />
                   <button
                     onClick={() => updateRelayUrl(relayInput)}
