@@ -212,6 +212,18 @@ export default function App() {
     const timer = window.setTimeout(() => setShowSplash(false), 850);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!activeDevice) return;
+    const peerId = activeDevice.id;
+    const handleBeforeUnload = () => {
+      sendSessionEnd(peerId);
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [activeDevice, sendSessionEnd]);
   const [permissions, setPermissions] = useState<SessionPermissions>({
     viewScreen: true,
     controlInput: true,

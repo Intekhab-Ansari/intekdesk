@@ -77,6 +77,7 @@ pub struct PeerEntry {
     pub addr: SocketAddr,
     pub pubkey_hex: String,
     pub tx: mpsc::UnboundedSender<String>,
+    pub active_peer: Option<String>,
 }
 
 pub type Registry = Arc<RwLock<HashMap<String, PeerEntry>>>;
@@ -181,6 +182,7 @@ pub async fn handle_signal_line(
                     addr,
                     pubkey_hex: pubkey_hex.clone(),
                     tx: tx.clone(),
+                    active_peer: None,
                 },
             );
         }
@@ -234,9 +236,45 @@ pub async fn handle_signal_line(
                 let _ = tx.send(serde_json::to_string(&resp)?);
             }
         }
-        SignalMessage::ConnectResponse { ref to_id, .. }
-        | SignalMessage::SessionEnd { ref to_id, .. }
-        | SignalMessage::Offer { ref to_id, .. }
+        SignalMessage::ConnectResponse {
+            ref from_id,
+            ref to_id,
+            accepted,
+            ..
+        } => {
+            let from_key = normalize_id(from_id);
+            let to_key = normalize_id(to_id);
+            if accepted {
+                let mut peers = registry.write().await;
+                if let Some(p) = peers.get_mut(&from_key) {
+                    p.active_peer = Some(to_key.clone());
+                }
+                if let Some(p) = peers.get_mut(&to_key) {
+                    p.active_peer = Some(from_key);
+                }
+                if let Some(peer) = peers.get(&to_key) {
+                    let _ = peer.tx.send(line.to_string());
+                }
+            } else if let Some(peer) = registry.read().await.get(&to_key) {
+                let _ = peer.tx.send(line.to_string());
+            }
+        }
+        SignalMessage::SessionEnd {
+            ref from_id,
+            ref to_id,
+        } => {
+            let from_key = normalize_id(from_id);
+            let to_key = normalize_id(to_id);
+            let mut peers = registry.write().await;
+            if let Some(p) = peers.get_mut(&from_key) {
+                p.active_peer = None;
+            }
+            if let Some(p) = peers.get_mut(&to_key) {
+                p.active_peer = None;
+                let _ = p.tx.send(line.to_string());
+            }
+        }
+        SignalMessage::Offer { ref to_id, .. }
         | SignalMessage::Answer { ref to_id, .. }
         | SignalMessage::RelayData { ref to_id, .. } => {
             let key = normalize_id(to_id);
@@ -292,7 +330,18 @@ async fn handle_client(stream: TcpStream, addr: SocketAddr, registry: Registry) 
         let key = normalize_id(&id);
         let mut peers = registry.write().await;
         if peers.get(&key).map(|p| p.tx.same_channel(&tx)).unwrap_or(false) {
-            peers.remove(&key);
+            let removed = peers.remove(&key);
+            if let Some(peer_key) = removed.and_then(|e| e.active_peer) {
+                if let Some(peer) = peers.get_mut(&peer_key) {
+                    peer.active_peer = None;
+                    if let Ok(end_json) = serde_json::to_string(&SignalMessage::SessionEnd {
+                        from_id: id.clone(),
+                        to_id: peer_key.clone(),
+                    }) {
+                        let _ = peer.tx.send(end_json);
+                    }
+                }
+            }
             info!("Peer {id} offline");
         }
     }

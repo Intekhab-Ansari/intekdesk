@@ -315,7 +315,18 @@ async fn handle_ws_client(mut stream: TcpStream, addr: SocketAddr, registry: Reg
         let key = normalize_id(&id);
         let mut peers = registry.write().await;
         if peers.get(&key).map(|p| p.tx.same_channel(&tx)).unwrap_or(false) {
-            peers.remove(&key);
+            let removed = peers.remove(&key);
+            if let Some(peer_key) = removed.and_then(|e| e.active_peer) {
+                if let Some(peer) = peers.get_mut(&peer_key) {
+                    peer.active_peer = None;
+                    if let Ok(end_json) = serde_json::to_string(&crate::SignalMessage::SessionEnd {
+                        from_id: id.clone(),
+                        to_id: peer_key.clone(),
+                    }) {
+                        let _ = peer.tx.send(end_json);
+                    }
+                }
+            }
             info!("WebSocket peer {id} offline");
         }
     }
