@@ -512,7 +512,7 @@ export default function App() {
         </div>
 
         {showBanner && updateManifest && (
-          <UpdateBanner manifest={updateManifest} onDismiss={dismissUpdate} />
+          <UpdateBanner manifest={updateManifest} isLight={isLight} onDismiss={dismissUpdate} />
         )}
 
         {/* Split Centerpiece: Share This Screen | Connect to a Screen */}

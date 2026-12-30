@@ -1,16 +1,16 @@
 {
-  "version": "0.2.52",
+  "version": "0.2.53",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.52",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.53",
   "notes": [
-    "IntekDesk v0.2.52 — Fixes stuck Win/modifier keys causing shortcuts instead of typing, removes duplicate key listeners, and improves foreground window detection for the Windows key hook."
+    "IntekDesk v0.2.53 — Refreshed Update Banner design matching Light & Dark Studio themes."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.52/IntekDesk_0.2.52_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.52",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.52/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.52/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.52"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.53/IntekDesk_0.2.53_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.53",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.53/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.53/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.53"
   }
 }
