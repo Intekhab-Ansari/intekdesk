@@ -46,6 +46,7 @@ export function SessionOverlay({
   const [showDrawer, setShowDrawer] = useState(false);
   const [showKeyMapper, setShowKeyMapper] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [displayedFrame, setDisplayedFrame] = useState<RemoteFrame | null>(null);
   const [toolbarExpanded, setToolbarExpanded] = useState(true);
   const [hudOffset, setHudOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const hudDragRef = useRef<{
@@ -229,6 +230,27 @@ export function SessionOverlay({
       hostStreamRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!remoteFrame) {
+      setDisplayedFrame(null);
+      return;
+    }
+    let cancelled = false;
+    const preloader = new Image();
+    preloader.src = remoteFrame.dataUrl;
+    preloader
+      .decode()
+      .then(() => {
+        if (!cancelled) setDisplayedFrame(remoteFrame);
+      })
+      .catch(() => {
+        if (!cancelled) setDisplayedFrame(remoteFrame);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [remoteFrame]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -595,7 +617,7 @@ export function SessionOverlay({
                   </button>
                 </>
               ) : (
-                <div className="studio-card w-full max-w-md rounded-3xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/[0.08] via-[#0E1729]/95 to-[#0A1120]/95 p-7 text-center shadow-[0_24px_60px_-15px_rgba(16,185,129,0.25)]">
+                <div className="w-full max-w-md rounded-3xl border border-emerald-500/35 bg-gradient-to-b from-[#112433] via-[#0E1729] to-[#0A1120] p-7 text-center text-white shadow-[0_24px_60px_-15px_rgba(16,185,129,0.25)]">
                   <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 ring-1 ring-emerald-400/35">
                     <Monitor className="h-7 w-7 text-emerald-400" />
                   </div>
@@ -653,10 +675,11 @@ export function SessionOverlay({
                 </div>
               )}
             </div>
-          ) : remoteFrame ? (
+          ) : displayedFrame ? (
             <img
               ref={imgRef}
-              src={remoteFrame.dataUrl}
+              src={displayedFrame.dataUrl}
+              decoding="sync"
               alt={`Live screen of ${device.name}`}
               draggable={false}
               tabIndex={0}
