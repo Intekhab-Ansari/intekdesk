@@ -6,10 +6,12 @@ import {
   ExternalLink,
   Globe,
   Laptop,
+  Link2,
   Lock,
   Monitor,
   Moon,
   Plus,
+  QrCode,
   RefreshCw,
   Search,
   Server,
@@ -20,7 +22,9 @@ import {
   Terminal,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { IncomingRequestModal } from './components/IncomingRequestModal';
 import { PairingModal } from './components/PairingModal';
 import { SessionOverlay } from './components/SessionOverlay';
@@ -134,8 +138,15 @@ export default function App() {
   });
   const [tab, setTab] = useState<Tab>('devices');
   const [search, setSearch] = useState('');
-  const [remoteId, setRemoteId] = useState('');
+  const [remoteId, setRemoteId] = useState(() => {
+    const connectParam = new URLSearchParams(window.location.search).get('connect');
+    const digits = (connectParam || '').replace(/\D/g, '').slice(0, 9);
+    return digits.replace(/(\d{3})(?=\d)/g, '$1 ');
+  });
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null);
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
   const [sessionRole, setSessionRole] = useState<'viewer' | 'host'>('viewer');
@@ -524,7 +535,7 @@ export default function App() {
                   <RefreshCw className="h-3 w-3" /> New ID
                 </button>
               </div>
-              <div className="mt-4 flex items-center justify-between gap-3">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <span
                   className={`font-mono text-3xl font-extrabold tracking-wider ${
                     isLight ? 'text-slate-900' : 'text-white'
@@ -532,13 +543,52 @@ export default function App() {
                 >
                   {myDeviceId.replace(/-/g, ' ')}
                 </span>
-                <button
-                  onClick={handleCopyId}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A7AFF]/15 px-3.5 py-2 text-xs font-semibold text-[#0A7AFF] transition hover:bg-[#0A7AFF]/25"
-                >
-                  {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleCopyId}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A7AFF]/15 px-3 py-2 text-xs font-semibold text-[#0A7AFF] transition hover:bg-[#0A7AFF]/25"
+                  >
+                    {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      const cleanId = myDeviceId.replace(/[-\s]/g, '');
+                      const link = `https://intekdesk.vercel.app/?connect=${cleanId}`;
+                      navigator.clipboard?.writeText(link);
+                      setCopiedLink(true);
+                      setTimeout(() => setCopiedLink(false), 1800);
+                    }}
+                    title="Copy direct connect link"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      isLight
+                        ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    {copiedLink ? <Check className="h-4 w-4 text-emerald-500" /> : <Link2 className="h-4 w-4 text-[#0A7AFF]" />}
+                    <span>{copiedLink ? 'Link Copied' : 'Copy Link'}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      const cleanId = myDeviceId.replace(/[-\s]/g, '');
+                      const link = `https://intekdesk.vercel.app/?connect=${cleanId}`;
+                      QRCode.toDataURL(link, { width: 220, margin: 2 }).then((url) => {
+                        setQrDataUrl(url);
+                        setQrOpen(true);
+                      });
+                    }}
+                    title="Show QR code to connect"
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      isLight
+                        ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    <QrCode className="h-4 w-4 text-[#0A7AFF]" />
+                    <span>QR</span>
+                  </button>
+                </div>
               </div>
               <div
                 className={`mt-4 flex items-center justify-between rounded-xl border px-3 py-2 ${
@@ -837,6 +887,7 @@ cargo run -p intekdesk-server --release`}
       <PairingModal
         device={pairingDevice}
         outgoingState={outgoingState}
+        isLight={isLight}
         onClose={() => {
           clearOutgoingState();
           setPairingDevice(null);
@@ -848,9 +899,55 @@ cargo run -p intekdesk-server --release`}
 
       <IncomingRequestModal
         request={incomingRequest}
+        isLight={isLight}
         onAccept={() => respondToIncoming(true)}
         onReject={() => respondToIncoming(false, 'Declined by user on Desktop')}
       />
+
+      {qrOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md">
+          <div className="studio-card w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="text-left">
+                <h3 className={`text-base font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                  Scan to Connect
+                </h3>
+                <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                  Scan with phone camera or share link
+                </p>
+              </div>
+              <button
+                onClick={() => setQrOpen(false)}
+                className={`rounded-lg p-1.5 transition ${
+                  isLight ? 'text-slate-500 hover:bg-slate-100' : 'text-slate-400 hover:bg-white/10'
+                }`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {qrDataUrl && (
+              <div className="mx-auto my-5 inline-block rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                <img src={qrDataUrl} alt="IntekDesk Connect QR Code" className="h-48 w-48" />
+              </div>
+            )}
+            <div className="mb-4 font-mono text-xl font-bold tracking-wider text-[#0A7AFF]">
+              {myDeviceId.replace(/-/g, ' ')}
+            </div>
+            <button
+              onClick={() => {
+                const cleanId = myDeviceId.replace(/[-\s]/g, '');
+                navigator.clipboard?.writeText(`https://intekdesk.vercel.app/?connect=${cleanId}`);
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 1800);
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A7AFF] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1E88FF]"
+            >
+              {copiedLink ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+              <span>{copiedLink ? 'Invite Link Copied' : 'Copy Invite Link'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {activeDevice && (
         <SessionOverlay

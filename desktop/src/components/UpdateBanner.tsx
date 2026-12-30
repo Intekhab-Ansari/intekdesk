@@ -77,7 +77,7 @@ export function UpdateBanner({ manifest, onDismiss }: UpdateBannerProps) {
   return (
     <div
       role="status"
-      className="glass-card mb-5 overflow-hidden rounded-2xl border-[#0A7AFF]/40 bg-gradient-to-r from-[#0A1E3D] via-[#0B172C] to-[#081224]"
+      className="mb-5 overflow-hidden rounded-2xl border border-[#0A7AFF]/40 bg-gradient-to-r from-[#0A1E3D] via-[#0B172C] to-[#081224] shadow-xl"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-3">

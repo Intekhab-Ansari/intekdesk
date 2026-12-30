@@ -312,7 +312,16 @@ private fun IntekDeskApp() {
             prefs.edit().putString("device_pubkey", it).apply()
         }
     }
-    var targetId by remember { mutableStateOf("") }
+    var targetId by remember {
+        val uri = (context as? android.app.Activity)?.intent?.data
+        val initialTarget = if (uri != null && uri.scheme == "intekdesk" && uri.host == "connect") {
+            val raw = (uri.lastPathSegment ?: "").filter { it.isDigit() }.take(9)
+            raw.chunked(3).joinToString(" ")
+        } else {
+            ""
+        }
+        mutableStateOf(initialTarget)
+    }
     var statusText by remember { mutableStateOf("Connecting to server…") }
     var statusColor by remember { mutableStateOf(IntekSlate) }
     var isBusy by remember { mutableStateOf(false) }

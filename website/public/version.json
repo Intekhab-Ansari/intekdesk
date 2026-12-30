@@ -1,16 +1,16 @@
 {
-  "version": "0.2.49",
+  "version": "0.2.50",
   "releaseDate": "2026-12-30",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.49",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.50",
   "notes": [
-    "IntekDesk v0.2.49 — Fixes Light Mode contrast on Saved Devices heading, Search box, + Add button, Privacy & Activity, and Connection Settings."
+    "IntekDesk v0.2.50 — Fixes Light Mode contrast in Connect/Incoming modals and adds direct Copy Link & QR Code sharing."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/IntekDesk_0.2.49_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.49",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.49"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.50/IntekDesk_0.2.50_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.50",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.50/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.50/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.50"
   }
 }
