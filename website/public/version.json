@@ -1,16 +1,16 @@
 {
-  "version": "0.2.63",
+  "version": "0.2.64",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.63",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.64",
   "notes": [
-    "IntekDesk v0.2.63 — Fixes blank black canvas caused by Tauri CSP blocking fetch(data:) by decoding base64 directly to Blob + createImageBitmap."
+    "IntekDesk v0.2.64 — Fixes WebRTC DataChannel SCTP buffer overflow using 32KB chunks, 128KB backpressure cap, and smooth Balanced 1600p Q78 default."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.63/IntekDesk_0.2.63_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.63",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.63/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.63/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.63"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.64/IntekDesk_0.2.64_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.64",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.64/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.64/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.64"
   }
 }

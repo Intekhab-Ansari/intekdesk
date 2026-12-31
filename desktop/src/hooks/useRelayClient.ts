@@ -184,6 +184,13 @@ export function useRelayClient(
           setP2pConnected(false);
         }
       };
+      dc.onerror = () => {
+        try {
+          dc.close();
+        } catch {
+          // ignore
+        }
+      };
       dc.onmessage = (ev) => {
         try {
           const p = JSON.parse(String(ev.data)) as Record<string, unknown>;
@@ -565,12 +572,12 @@ export function useRelayClient(
       if (p2p && p2p.peerId === normPeer) {
         const dc = payload.kind === 'frame' ? p2p.videoDc : p2p.controlDc;
         if (dc && dc.readyState === 'open') {
-          if (payload.kind === 'frame' && dc.bufferedAmount > 256 * 1024) {
+          if (payload.kind === 'frame' && dc.bufferedAmount > 128 * 1024) {
             return false;
           }
           try {
             const jsonStr = JSON.stringify(payload);
-            const CHUNK_SIZE = 60000;
+            const CHUNK_SIZE = 32000;
             if (jsonStr.length <= CHUNK_SIZE) {
               dc.send(jsonStr);
             } else {
@@ -583,6 +590,13 @@ export function useRelayClient(
             }
             return true;
           } catch {
+            if (payload.kind === 'frame') {
+              try {
+                dc.close();
+              } catch {
+                // ignore
+              }
+            }
             // fall through to relay
           }
         }

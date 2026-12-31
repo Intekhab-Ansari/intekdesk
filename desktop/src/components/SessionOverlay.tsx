@@ -58,7 +58,7 @@ export function SessionOverlay({
     moved: boolean;
   } | null>(null);
   const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
-  const [streamQuality, setStreamQuality] = useState<'ultra' | 'balanced' | 'fast'>('ultra');
+  const [streamQuality, setStreamQuality] = useState<'ultra' | 'balanced' | 'fast'>('balanced');
   const streamQualityRef = useRef(streamQuality);
   streamQualityRef.current = streamQuality;
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -174,7 +174,7 @@ export function SessionOverlay({
       const loop = async () => {
         while (!stopped) {
           const inFlight = nextSeq - 1 - lastAckedSeq;
-          const waitForAckTimedOut = performance.now() - lastSentAt > 1200;
+          const waitForAckTimedOut = performance.now() - lastSentAt > 600;
           if (hasAck && inFlight >= 2 && !waitForAckTimedOut) {
             await new Promise((r) => setTimeout(r, 20));
             continue;
@@ -184,14 +184,14 @@ export function SessionOverlay({
           const qPreset = streamQualityRef.current;
           let captureArgs =
             qPreset === 'ultra'
-              ? { maxWidth: 1920, quality: 88 }
+              ? { maxWidth: 1920, quality: 84 }
               : qPreset === 'balanced'
-              ? { maxWidth: 1600, quality: 82 }
-              : { maxWidth: 1280, quality: 72 };
+              ? { maxWidth: 1600, quality: 78 }
+              : { maxWidth: 1280, quality: 70 };
           if (congestedStreak >= 2) {
-            captureArgs = { maxWidth: 1280, quality: 68 };
+            captureArgs = { maxWidth: 1280, quality: 65 };
           } else if (congestedStreak === 1 || lastRttMs > 450) {
-            captureArgs = { maxWidth: 1600, quality: 78 };
+            captureArgs = { maxWidth: 1440, quality: 72 };
           }
           let sentOk: boolean | void = true;
           try {
@@ -231,7 +231,7 @@ export function SessionOverlay({
             }
           }
           const elapsed = performance.now() - started;
-          const targetInterval = sentOk === false ? 150 : 65;
+          const targetInterval = sentOk === false ? 150 : 80;
           const waitMs = Math.max(16, targetInterval - elapsed);
           await new Promise((r) => setTimeout(r, waitMs));
         }
