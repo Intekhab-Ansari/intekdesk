@@ -1,16 +1,16 @@
 {
-  "version": "0.2.70",
+  "version": "0.2.71",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.70",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.71",
   "notes": [
-    "IntekDesk v0.2.70 — Queries GitHub Raw, Vercel, and GitHub Releases API in parallel and picks the highest version so updates are always detected."
+    "IntekDesk v0.2.71 — Waits until the GitHub Release installer asset is fully built and uploaded before showing the in-app update prompt."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.70/IntekDesk_0.2.70_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.70",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.70/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.70/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.70"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.71/IntekDesk_0.2.71_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.71",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.71/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.71/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.71"
   }
 }
