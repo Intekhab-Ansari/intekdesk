@@ -48,7 +48,6 @@ export function SessionOverlay({
   const [showDrawer, setShowDrawer] = useState(false);
   const [showKeyMapper, setShowKeyMapper] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [displayedFrame, setDisplayedFrame] = useState<RemoteFrame | null>(null);
   const [toolbarExpanded, setToolbarExpanded] = useState(true);
   const [hudOffset, setHudOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const hudDragRef = useRef<{
@@ -288,55 +287,7 @@ export function SessionOverlay({
     };
   }, []);
 
-  const decodingRef = useRef(false);
-  const latestFrameRef = useRef<RemoteFrame | null>(null);
-  const unmountedRef = useRef(false);
-
-  useEffect(() => {
-    unmountedRef.current = false;
-    return () => {
-      unmountedRef.current = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!remoteFrame) {
-      latestFrameRef.current = null;
-      setDisplayedFrame(null);
-      return;
-    }
-    latestFrameRef.current = remoteFrame;
-    if (decodingRef.current) return;
-
-    const decodeNext = () => {
-      const next = latestFrameRef.current;
-      if (!next || unmountedRef.current) {
-        decodingRef.current = false;
-        return;
-      }
-      decodingRef.current = true;
-      const preloader = new Image();
-      preloader.src = next.dataUrl;
-      const finish = () => {
-        if (unmountedRef.current) {
-          decodingRef.current = false;
-          return;
-        }
-        setDisplayedFrame(next);
-        if (typeof next.seq === 'number') {
-          onSendControlRef.current({ kind: 'frame_ack', seq: next.seq });
-        }
-        if (latestFrameRef.current && latestFrameRef.current !== next) {
-          decodeNext();
-        } else {
-          decodingRef.current = false;
-        }
-      };
-      preloader.decode().then(finish).catch(finish);
-    };
-
-    decodeNext();
-  }, [remoteFrame]);
+  const lastAckSentRef = useRef<number>(0);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -844,14 +795,20 @@ export function SessionOverlay({
                 </div>
               )}
             </div>
-          ) : displayedFrame ? (
+          ) : remoteFrame ? (
             <img
               ref={imgRef}
-              src={displayedFrame.dataUrl}
-              decoding="sync"
+              src={remoteFrame.dataUrl}
+              decoding="async"
               alt={`Live screen of ${device.name}`}
               draggable={false}
               tabIndex={0}
+              onLoad={() => {
+                if (typeof remoteFrame.seq === 'number' && remoteFrame.seq !== lastAckSentRef.current) {
+                  lastAckSentRef.current = remoteFrame.seq;
+                  onSendControlRef.current({ kind: 'frame_ack', seq: remoteFrame.seq });
+                }
+              }}
               onContextMenu={(e) => e.preventDefault()}
               onPointerMove={(e) => {
                 if (!permissions.controlInput) return;

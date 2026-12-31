@@ -1,16 +1,16 @@
 {
-  "version": "0.2.60",
+  "version": "0.2.61",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.60",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.61",
   "notes": [
-    "IntekDesk v0.2.60 — Ensures the Windows/Start key is captured via document.hasFocus() and PeekMessageW so it opens only on the remote PC, never on the local PC."
+    "IntekDesk v0.2.61 — Eliminates receiver screen freeze by rendering incoming frames directly on <img> with native onLoad ACK instead of offscreen Image.decode()."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.60/IntekDesk_0.2.60_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.60",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.60/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.60/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.60"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.61/IntekDesk_0.2.61_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.61",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.61/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.61/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.61"
   }
 }
