@@ -71,7 +71,7 @@ export function SessionOverlay({
   const [hostStats, setHostStats] = useState<{ sent: number; lastKb: number }>({ sent: 0, lastKb: 0 });
   const hostVideoRef = useRef<HTMLVideoElement | null>(null);
   const hostStreamRef = useRef<MediaStream | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number; nx: number; ny: number } | null>(null);
   const lastMoveSentRef = useRef<number>(0);
   const onSendControlRef = useRef(onSendControl);
@@ -288,6 +288,67 @@ export function SessionOverlay({
   }, []);
 
   const lastAckSentRef = useRef<number>(0);
+  const drawingBusyRef = useRef<{ busy: boolean; startedAt: number }>({ busy: false, startedAt: 0 });
+  const pendingFrameRef = useRef<RemoteFrame | null>(null);
+  const unmountedRef = useRef(false);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!remoteFrame || role !== 'viewer') {
+      pendingFrameRef.current = null;
+      return;
+    }
+    pendingFrameRef.current = remoteFrame;
+
+    const now = performance.now();
+    if (drawingBusyRef.current.busy && now - drawingBusyRef.current.startedAt < 800) {
+      return;
+    }
+
+    const drawNext = async () => {
+      const frame = pendingFrameRef.current;
+      const canvas = canvasRef.current;
+      if (!frame || !canvas || unmountedRef.current) {
+        drawingBusyRef.current.busy = false;
+        return;
+      }
+      drawingBusyRef.current = { busy: true, startedAt: performance.now() };
+      try {
+        const res = await fetch(frame.dataUrl);
+        const blob = await res.blob();
+        const bitmap = await createImageBitmap(blob);
+        if (!unmountedRef.current && canvasRef.current) {
+          const c = canvasRef.current;
+          if (c.width !== bitmap.width || c.height !== bitmap.height) {
+            c.width = bitmap.width;
+            c.height = bitmap.height;
+          }
+          const ctx = c.getContext('2d');
+          ctx?.drawImage(bitmap, 0, 0);
+        }
+        bitmap.close();
+        if (typeof frame.seq === 'number' && frame.seq !== lastAckSentRef.current) {
+          lastAckSentRef.current = frame.seq;
+          onSendControlRef.current({ kind: 'frame_ack', seq: frame.seq });
+        }
+      } catch {
+        // ignore decode error on malformed frame
+      }
+      if (!unmountedRef.current && pendingFrameRef.current && pendingFrameRef.current !== frame) {
+        void drawNext();
+      } else {
+        drawingBusyRef.current.busy = false;
+      }
+    };
+
+    void drawNext();
+  }, [remoteFrame, role]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -424,7 +485,7 @@ export function SessionOverlay({
   };
 
   const getNormalizedPoint = (clientX: number, clientY: number) => {
-    const el = imgRef.current;
+    const el = canvasRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
@@ -433,8 +494,8 @@ export function SessionOverlay({
       const ny = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
       return { nx, ny };
     }
-    const natW = el.naturalWidth || remoteFrame?.width || rect.width;
-    const natH = el.naturalHeight || remoteFrame?.height || rect.height;
+    const natW = el.width || remoteFrame?.width || rect.width;
+    const natH = el.height || remoteFrame?.height || rect.height;
     const scale = Math.min(rect.width / natW, rect.height / natH);
     const renderW = natW * scale;
     const renderH = natH * scale;
@@ -796,19 +857,10 @@ export function SessionOverlay({
               )}
             </div>
           ) : remoteFrame ? (
-            <img
-              ref={imgRef}
-              src={remoteFrame.dataUrl}
-              decoding="async"
-              alt={`Live screen of ${device.name}`}
-              draggable={false}
+            <canvas
+              ref={canvasRef}
+              aria-label={`Live screen of ${device.name}`}
               tabIndex={0}
-              onLoad={() => {
-                if (typeof remoteFrame.seq === 'number' && remoteFrame.seq !== lastAckSentRef.current) {
-                  lastAckSentRef.current = remoteFrame.seq;
-                  onSendControlRef.current({ kind: 'frame_ack', seq: remoteFrame.seq });
-                }
-              }}
               onContextMenu={(e) => e.preventDefault()}
               onPointerMove={(e) => {
                 if (!permissions.controlInput) return;

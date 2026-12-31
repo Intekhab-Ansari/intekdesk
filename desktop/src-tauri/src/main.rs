@@ -282,6 +282,11 @@ mod win_key_hook {
         fn DispatchMessageW(lp_msg: *const Msg) -> isize;
     }
 
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleW(lp_module_name: *const u16) -> isize;
+    }
+
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
@@ -342,7 +347,8 @@ mod win_key_hook {
                 };
                 // Ensure the thread message queue exists before installing the LL hook
                 PeekMessageW(&mut msg, 0, 0, 0, 0);
-                let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, 0, 0);
+                let hmod = GetModuleHandleW(std::ptr::null());
+                let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
                 while GetMessageW(&mut msg, 0, 0, 0) > 0 {
                     TranslateMessage(&msg);
                     DispatchMessageW(&msg);
