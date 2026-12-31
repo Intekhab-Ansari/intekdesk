@@ -389,7 +389,10 @@ export function SessionOverlay({
       }
       onSendControlRef.current({ kind: down ? 'key_down' : 'key_up', keycode });
     };
-    void tauri?.invoke?.('set_capture_win_key', { enabled: true }).catch(() => {});
+    const syncWinHook = (focused: boolean) => {
+      void tauri?.invoke?.('set_capture_win_key', { enabled: focused }).catch(() => {});
+    };
+    syncWinHook(document.hasFocus());
 
     const pressedKeys = new Set<number>();
     const releaseAllModifiers = () => {
@@ -414,6 +417,7 @@ export function SessionOverlay({
     const onKeyDown = (e: KeyboardEvent) => {
       if (isEditable(e.target)) return;
       e.preventDefault();
+      if (tauri?.invoke && (e.keyCode === 91 || e.keyCode === 92)) return;
       if (e.repeat && isModifier(e.keyCode)) return;
       pressedKeys.add(e.keyCode);
       onSendControlRef.current({ kind: 'key_down', keycode: e.keyCode });
@@ -421,26 +425,38 @@ export function SessionOverlay({
     const onKeyUp = (e: KeyboardEvent) => {
       if (isEditable(e.target)) return;
       e.preventDefault();
+      if (tauri?.invoke && (e.keyCode === 91 || e.keyCode === 92)) return;
       pressedKeys.delete(e.keyCode);
       onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
     };
-    const onBlur = () => releaseAllModifiers();
+    const onFocus = () => syncWinHook(true);
+    const onBlur = () => {
+      syncWinHook(false);
+      releaseAllModifiers();
+    };
     const onVisibility = () => {
-      if (document.hidden) releaseAllModifiers();
+      if (document.hidden) {
+        syncWinHook(false);
+        releaseAllModifiers();
+      } else if (document.hasFocus()) {
+        syncWinHook(true);
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibility);
       releaseAllModifiers();
       delete winObj.__onRemoteWinKey;
-      void tauri?.invoke?.('set_capture_win_key', { enabled: false }).catch(() => {});
+      syncWinHook(false);
     };
   }, [role, permissions.controlInput]);
 

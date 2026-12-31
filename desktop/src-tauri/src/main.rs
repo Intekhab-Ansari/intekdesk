@@ -225,7 +225,7 @@ fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
 
 #[cfg(windows)]
 mod win_key_hook {
-    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{mpsc, OnceLock};
     use tauri::Manager;
 
@@ -235,8 +235,6 @@ mod win_key_hook {
     const WM_SYSKEYDOWN: usize = 0x0104;
     const WM_SYSKEYUP: usize = 0x0105;
     const LLKHF_INJECTED: u32 = 0x0000_0010;
-    const GA_ROOT: u32 = 2;
-    const GA_ROOTOWNER: u32 = 3;
 
     #[repr(C)]
     struct KbdLlHookStruct {
@@ -267,33 +265,26 @@ mod win_key_hook {
             dw_thread_id: u32,
         ) -> isize;
         fn CallNextHookEx(hhk: isize, n_code: i32, w_param: usize, l_param: isize) -> isize;
-        fn GetForegroundWindow() -> isize;
-        fn GetAncestor(hwnd: isize, ga_flags: u32) -> isize;
-        fn GetWindowThreadProcessId(hwnd: isize, lpdw_process_id: *mut u32) -> u32;
         fn GetMessageW(
             lp_msg: *mut Msg,
             hwnd: isize,
             w_msg_filter_min: u32,
             w_msg_filter_max: u32,
         ) -> i32;
+        fn PeekMessageW(
+            lp_msg: *mut Msg,
+            hwnd: isize,
+            w_msg_filter_min: u32,
+            w_msg_filter_max: u32,
+            w_remove_msg: u32,
+        ) -> i32;
         fn TranslateMessage(lp_msg: *const Msg) -> i32;
         fn DispatchMessageW(lp_msg: *const Msg) -> isize;
     }
 
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetModuleHandleW(lp_module_name: *const u16) -> isize;
-    }
-
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
-    static WINDOW_FOCUSED: AtomicBool = AtomicBool::new(true);
-    static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
-
-    pub fn set_focused(focused: bool) {
-        WINDOW_FOCUSED.store(focused, Ordering::SeqCst);
-    }
 
     unsafe extern "system" fn low_level_kb_proc(
         code: i32,
@@ -305,28 +296,13 @@ mod win_key_hook {
             let is_win = kb.vk_code == 0x5B || kb.vk_code == 0x5C;
             let is_injected = (kb.flags & LLKHF_INJECTED) != 0;
             if is_win && !is_injected {
-                let target_hwnd = MAIN_HWND.load(Ordering::Relaxed);
-                let fg = GetForegroundWindow();
-                let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
-                let fg_owner = if fg != 0 { GetAncestor(fg, GA_ROOTOWNER) } else { 0 };
-                let mut fg_pid: u32 = 0;
-                if fg != 0 {
-                    GetWindowThreadProcessId(fg, &mut fg_pid);
-                }
-                let is_our_window = WINDOW_FOCUSED.load(Ordering::Relaxed)
-                    || (fg != 0
-                        && ((target_hwnd != 0
-                            && (fg == target_hwnd || fg_root == target_hwnd || fg_owner == target_hwnd))
-                            || fg_pid == std::process::id()));
-                if is_our_window {
-                    let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
-                    let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
-                    if down || up {
-                        if let Some(tx) = KEY_TX.get() {
-                            let _ = tx.send((kb.vk_code, down));
-                        }
-                        return 1;
+                let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
+                let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
+                if down || up {
+                    if let Some(tx) = KEY_TX.get() {
+                        let _ = tx.send((kb.vk_code, down));
                     }
+                    return 1;
                 }
             }
         }
@@ -334,14 +310,6 @@ mod win_key_hook {
     }
 
     pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
-        if let Some(win) = app
-            .get_webview_window("main")
-            .or_else(|| app.webview_windows().values().next().cloned())
-        {
-            if let Ok(hwnd) = win.hwnd() {
-                MAIN_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
-            }
-        }
         CAPTURE_ENABLED.store(enabled, Ordering::SeqCst);
 
         if enabled && !HOOK_STARTED.swap(true, Ordering::SeqCst) {
@@ -363,8 +331,6 @@ mod win_key_hook {
             });
 
             std::thread::spawn(|| unsafe {
-                let hmod = GetModuleHandleW(std::ptr::null());
-                let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
                 let mut msg = Msg {
                     hwnd: 0,
                     message: 0,
@@ -374,6 +340,9 @@ mod win_key_hook {
                     pt_x: 0,
                     pt_y: 0,
                 };
+                // Ensure the thread message queue exists before installing the LL hook
+                PeekMessageW(&mut msg, 0, 0, 0, 0);
+                let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, 0, 0);
                 while GetMessageW(&mut msg, 0, 0, 0) > 0 {
                     TranslateMessage(&msg);
                     DispatchMessageW(&msg);
@@ -399,14 +368,6 @@ async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<()
 
 fn main() {
     tauri::Builder::default()
-        .on_window_event(|_window, event| {
-            if let tauri::WindowEvent::Focused(focused) = event {
-                #[cfg(windows)]
-                win_key_hook::set_focused(*focused);
-                #[cfg(not(windows))]
-                let _ = focused;
-            }
-        })
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,
             lock_local_device,
