@@ -235,6 +235,8 @@ mod win_key_hook {
     const WM_SYSKEYDOWN: usize = 0x0104;
     const WM_SYSKEYUP: usize = 0x0105;
     const LLKHF_INJECTED: u32 = 0x0000_0010;
+    const GA_ROOT: u32 = 2;
+    const GA_ROOTOWNER: u32 = 3;
 
     #[repr(C)]
     struct KbdLlHookStruct {
@@ -265,6 +267,8 @@ mod win_key_hook {
             dw_thread_id: u32,
         ) -> isize;
         fn CallNextHookEx(hhk: isize, n_code: i32, w_param: usize, l_param: isize) -> isize;
+        fn GetForegroundWindow() -> isize;
+        fn GetAncestor(hwnd: isize, ga_flags: u32) -> isize;
         fn GetMessageW(
             lp_msg: *mut Msg,
             hwnd: isize,
@@ -288,6 +292,7 @@ mod win_key_hook {
     }
 
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
+    static MAIN_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
 
@@ -301,13 +306,19 @@ mod win_key_hook {
             let is_win = kb.vk_code == 0x5B || kb.vk_code == 0x5C;
             let is_injected = (kb.flags & LLKHF_INJECTED) != 0;
             if is_win && !is_injected {
-                let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
-                let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
-                if down || up {
-                    if let Some(tx) = KEY_TX.get() {
-                        let _ = tx.send((kb.vk_code, down));
+                let target = MAIN_HWND.load(Ordering::Relaxed);
+                let fg = GetForegroundWindow();
+                let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
+                let fg_owner = if fg != 0 { GetAncestor(fg, GA_ROOTOWNER) } else { 0 };
+                if target != 0 && (fg == target || fg_root == target || fg_owner == target) {
+                    let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
+                    let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
+                    if down || up {
+                        if let Some(tx) = KEY_TX.get() {
+                            let _ = tx.send((kb.vk_code, down));
+                        }
+                        return 1;
                     }
-                    return 1;
                 }
             }
         }
@@ -315,6 +326,14 @@ mod win_key_hook {
     }
 
     pub fn init_on_main_thread(app: &tauri::AppHandle) {
+        if let Some(win) = app
+            .get_webview_window("main")
+            .or_else(|| app.webview_windows().values().next().cloned())
+        {
+            if let Ok(hwnd) = win.hwnd() {
+                MAIN_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
+            }
+        }
         if HOOK_STARTED.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -363,12 +382,43 @@ async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<()
 fn main() {
     #[cfg(windows)]
     {
-        let extra = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+        let extra = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion";
         let merged = match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
             Ok(prev) if !prev.trim().is_empty() => format!("{prev} {extra}"),
             _ => extra.to_string(),
         };
         std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", merged);
+
+        // Opt out of Windows 11 Efficiency Mode (EcoQoS) so background/minimized capture stays fast
+        #[repr(C)]
+        struct ProcessPowerThrottlingState {
+            version: u32,
+            control_mask: u32,
+            state_mask: u32,
+        }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentProcess() -> isize;
+            fn SetProcessInformation(
+                h_process: isize,
+                process_information_class: u32,
+                process_information: *const ProcessPowerThrottlingState,
+                process_information_size: u32,
+            ) -> i32;
+        }
+        unsafe {
+            let state = ProcessPowerThrottlingState {
+                version: 1,
+                control_mask: 1,
+                state_mask: 0,
+            };
+            let _ = SetProcessInformation(
+                GetCurrentProcess(),
+                4, // ProcessPowerThrottling
+                &state,
+                std::mem::size_of::<ProcessPowerThrottlingState>() as u32,
+            );
+        }
     }
 
     tauri::Builder::default()

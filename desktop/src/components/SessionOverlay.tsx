@@ -447,10 +447,10 @@ export function SessionOverlay({
       }
       onSendControlRef.current({ kind: down ? 'key_down' : 'key_up', keycode });
     };
-    const syncWinHook = (focused: boolean) => {
-      void tauri?.invoke?.('set_capture_win_key', { enabled: focused }).catch(() => {});
+    const syncWinHook = (enabled: boolean) => {
+      void tauri?.invoke?.('set_capture_win_key', { enabled }).catch(() => {});
     };
-    syncWinHook(document.hasFocus());
+    syncWinHook(true);
 
     const pressedKeys = new Set<number>();
     const releaseAllModifiers = () => {
@@ -487,29 +487,22 @@ export function SessionOverlay({
       pressedKeys.delete(e.keyCode);
       onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
     };
-    const onFocus = () => syncWinHook(true);
     const onBlur = () => {
-      syncWinHook(false);
       releaseAllModifiers();
     };
     const onVisibility = () => {
       if (document.hidden) {
-        syncWinHook(false);
         releaseAllModifiers();
-      } else if (document.hasFocus()) {
-        syncWinHook(true);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibility);
       releaseAllModifiers();
