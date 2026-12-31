@@ -175,7 +175,8 @@ export function SessionOverlay({
         while (!stopped) {
           const inFlight = nextSeq - 1 - lastAckedSeq;
           const waitForAckTimedOut = performance.now() - lastSentAt > 600;
-          if (hasAck && inFlight >= 2 && !waitForAckTimedOut) {
+          const maxInFlight = hasAck && nextSeq > 3 ? 2 : 1;
+          if (inFlight >= maxInFlight && !waitForAckTimedOut) {
             await new Promise((r) => setTimeout(r, 20));
             continue;
           }
@@ -183,14 +184,16 @@ export function SessionOverlay({
           const started = performance.now();
           const qPreset = streamQualityRef.current;
           let captureArgs =
-            qPreset === 'ultra'
+            nextSeq <= 3
+              ? { maxWidth: 1024, quality: 62 }
+              : qPreset === 'ultra'
               ? { maxWidth: 1920, quality: 84 }
               : qPreset === 'balanced'
               ? { maxWidth: 1600, quality: 78 }
               : { maxWidth: 1280, quality: 70 };
-          if (congestedStreak >= 2) {
+          if (nextSeq > 3 && congestedStreak >= 2) {
             captureArgs = { maxWidth: 1280, quality: 65 };
-          } else if (congestedStreak === 1 || lastRttMs > 450) {
+          } else if (nextSeq > 3 && (congestedStreak === 1 || lastRttMs > 450)) {
             captureArgs = { maxWidth: 1440, quality: 72 };
           }
           let sentOk: boolean | void = true;

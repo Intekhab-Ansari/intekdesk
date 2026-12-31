@@ -1,16 +1,16 @@
 {
-  "version": "0.2.64",
+  "version": "0.2.65",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.64",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.65",
   "notes": [
-    "IntekDesk v0.2.64 — Fixes WebRTC DataChannel SCTP buffer overflow using 32KB chunks, 128KB backpressure cap, and smooth Balanced 1600p Q78 default."
+    "IntekDesk v0.2.65 — Eliminates the initial 10-second startup lag by using fast warmup frames and strict 1-in-flight pacing while P2P connects."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.64/IntekDesk_0.2.64_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.64",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.64/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.64/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.64"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.65/IntekDesk_0.2.65_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.65",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.65/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.65/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.65"
   }
 }
