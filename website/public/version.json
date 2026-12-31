@@ -1,16 +1,16 @@
 {
-  "version": "0.2.72",
+  "version": "0.2.73",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.72",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.73",
   "notes": [
-    "IntekDesk v0.2.72 — Disables Windows 11 native occlusion & EcoQoS throttling when minimized, and keeps the Win-key hook active using Win32 GetForegroundWindow."
+    "IntekDesk v0.2.73 — Adds IntekDesk window-title fallback to the Win-key hook (for fullscreen/WebView2 focus) and shows Live · HD when idle."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.72/IntekDesk_0.2.72_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.72",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.72/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.72/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.72"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.73/IntekDesk_0.2.73_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.73",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.73/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.73/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.73"
   }
 }

@@ -269,6 +269,7 @@ mod win_key_hook {
         fn CallNextHookEx(hhk: isize, n_code: i32, w_param: usize, l_param: isize) -> isize;
         fn GetForegroundWindow() -> isize;
         fn GetAncestor(hwnd: isize, ga_flags: u32) -> isize;
+        fn GetWindowTextW(hwnd: isize, lp_string: *mut u16, n_max_count: i32) -> i32;
         fn GetMessageW(
             lp_msg: *mut Msg,
             hwnd: isize,
@@ -310,7 +311,19 @@ mod win_key_hook {
                 let fg = GetForegroundWindow();
                 let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
                 let fg_owner = if fg != 0 { GetAncestor(fg, GA_ROOTOWNER) } else { 0 };
-                if target != 0 && (fg == target || fg_root == target || fg_owner == target) {
+                let mut is_intekdesk =
+                    target != 0 && (fg == target || fg_root == target || fg_owner == target);
+                if !is_intekdesk && fg != 0 {
+                    let mut title = [0u16; 64];
+                    let len = GetWindowTextW(fg_root.max(fg), title.as_mut_ptr(), 64);
+                    if len > 0 {
+                        let s = String::from_utf16_lossy(&title[..len as usize]);
+                        if s.contains("IntekDesk") {
+                            is_intekdesk = true;
+                        }
+                    }
+                }
+                if is_intekdesk {
                     let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
                     let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
                     if down || up {

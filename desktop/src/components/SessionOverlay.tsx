@@ -633,7 +633,9 @@ export function SessionOverlay({
                 ? 'Sharing Live'
                 : 'Ready'
               : remoteFrame
-              ? `${remoteFrame.fps} FPS · HD`
+              ? remoteFrame.fps >= 3
+                ? `${remoteFrame.fps} FPS · HD`
+                : 'Live · HD'
               : 'Connecting…'}
           </span>
           <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-200 sm:inline">
