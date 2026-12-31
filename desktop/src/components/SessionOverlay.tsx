@@ -185,14 +185,14 @@ export function SessionOverlay({
           const qPreset = streamQualityRef.current;
           let captureArgs =
             qPreset === 'ultra'
-              ? { maxWidth: 1600, quality: 78 }
+              ? { maxWidth: 1920, quality: 88 }
               : qPreset === 'balanced'
-              ? { maxWidth: 1366, quality: 72 }
-              : { maxWidth: 1024, quality: 62 };
-          if (congestedStreak >= 2 || lastRttMs > 280) {
-            captureArgs = { maxWidth: 1024, quality: 58 };
-          } else if (congestedStreak === 1 || lastRttMs > 160) {
-            captureArgs = { maxWidth: 1280, quality: 66 };
+              ? { maxWidth: 1600, quality: 82 }
+              : { maxWidth: 1280, quality: 72 };
+          if (congestedStreak >= 2) {
+            captureArgs = { maxWidth: 1280, quality: 68 };
+          } else if (congestedStreak === 1 || lastRttMs > 450) {
+            captureArgs = { maxWidth: 1600, quality: 78 };
           }
           let sentOk: boolean | void = true;
           try {

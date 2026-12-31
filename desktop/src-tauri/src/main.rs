@@ -286,9 +286,14 @@ mod win_key_hook {
     }
 
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
+    static WINDOW_FOCUSED: AtomicBool = AtomicBool::new(true);
     static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
+
+    pub fn set_focused(focused: bool) {
+        WINDOW_FOCUSED.store(focused, Ordering::SeqCst);
+    }
 
     unsafe extern "system" fn low_level_kb_proc(
         code: i32,
@@ -308,10 +313,11 @@ mod win_key_hook {
                 if fg != 0 {
                     GetWindowThreadProcessId(fg, &mut fg_pid);
                 }
-                let is_our_window = fg != 0
-                    && ((target_hwnd != 0
-                        && (fg == target_hwnd || fg_root == target_hwnd || fg_owner == target_hwnd))
-                        || fg_pid == std::process::id());
+                let is_our_window = WINDOW_FOCUSED.load(Ordering::Relaxed)
+                    || (fg != 0
+                        && ((target_hwnd != 0
+                            && (fg == target_hwnd || fg_root == target_hwnd || fg_owner == target_hwnd))
+                            || fg_pid == std::process::id()));
                 if is_our_window {
                     let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
                     let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
@@ -393,6 +399,14 @@ async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<()
 
 fn main() {
     tauri::Builder::default()
+        .on_window_event(|_window, event| {
+            if let tauri::WindowEvent::Focused(focused) = event {
+                #[cfg(windows)]
+                win_key_hook::set_focused(*focused);
+                #[cfg(not(windows))]
+                let _ = focused;
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,
             lock_local_device,

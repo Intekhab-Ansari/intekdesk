@@ -165,6 +165,11 @@ export function useRelayClient(
     []
   );
 
+  const chunkBufRef = useRef<Map<number, { parts: string[]; received: number; total: number }>>(
+    new Map()
+  );
+  const chunkIdRef = useRef(1);
+
   const wireDataChannel = useCallback(
     (dc: RTCDataChannel, peerId: string) => {
       dc.onopen = () => {
@@ -182,6 +187,28 @@ export function useRelayClient(
       dc.onmessage = (ev) => {
         try {
           const p = JSON.parse(String(ev.data)) as Record<string, unknown>;
+          if (p.kind === 'chunk' && typeof p.id === 'number' && typeof p.idx === 'number' && typeof p.total === 'number' && typeof p.data === 'string') {
+            const map = chunkBufRef.current;
+            let entry = map.get(p.id);
+            if (!entry) {
+              entry = { parts: new Array(p.total), received: 0, total: p.total };
+              map.set(p.id, entry);
+              if (map.size > 16) {
+                const oldest = map.keys().next().value;
+                if (oldest !== undefined) map.delete(oldest);
+              }
+            }
+            if (!entry.parts[p.idx]) {
+              entry.parts[p.idx] = p.data;
+              entry.received += 1;
+            }
+            if (entry.received === entry.total) {
+              map.delete(p.id);
+              const full = JSON.parse(entry.parts.join('')) as Record<string, unknown>;
+              handleIncomingPayload(peerId, full);
+            }
+            return;
+          }
           handleIncomingPayload(peerId, p);
         } catch {
           // ignore
@@ -542,7 +569,18 @@ export function useRelayClient(
             return false;
           }
           try {
-            dc.send(JSON.stringify(payload));
+            const jsonStr = JSON.stringify(payload);
+            const CHUNK_SIZE = 60000;
+            if (jsonStr.length <= CHUNK_SIZE) {
+              dc.send(jsonStr);
+            } else {
+              const id = chunkIdRef.current++;
+              const total = Math.ceil(jsonStr.length / CHUNK_SIZE);
+              for (let idx = 0; idx < total; idx++) {
+                const data = jsonStr.slice(idx * CHUNK_SIZE, (idx + 1) * CHUNK_SIZE);
+                dc.send(JSON.stringify({ kind: 'chunk', id, idx, total, data }));
+              }
+            }
             return true;
           } catch {
             // fall through to relay

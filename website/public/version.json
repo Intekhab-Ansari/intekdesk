@@ -1,16 +1,16 @@
 {
-  "version": "0.2.58",
+  "version": "0.2.59",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.58",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.59",
   "notes": [
-    "IntekDesk v0.2.58 — Switches default signaling & relay server to Cloudflare Workers (zero sleep, Mumbai/global edge, lifetime free)."
+    "IntekDesk v0.2.59 — Adds 60KB WebRTC P2P frame chunking (prevents screen disappearing on HD frames), upgrades Ultra HD to 1920px Q88, and uses Tauri WindowEvent::Focused for reliable remote-only Windows key capture."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.58/IntekDesk_0.2.58_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.58",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.58/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.58/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.58"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.59/IntekDesk_0.2.59_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.59",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.59/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.59/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.59"
   }
 }
