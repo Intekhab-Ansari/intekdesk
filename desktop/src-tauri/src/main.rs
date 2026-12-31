@@ -314,47 +314,35 @@ mod win_key_hook {
         CallNextHookEx(0, code, w_param, l_param)
     }
 
-    pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
-        CAPTURE_ENABLED.store(enabled, Ordering::SeqCst);
-
-        if enabled && !HOOK_STARTED.swap(true, Ordering::SeqCst) {
-            let (tx, rx) = mpsc::channel::<(u32, bool)>();
-            let _ = KEY_TX.set(tx);
-            let app_clone = app.clone();
-            std::thread::spawn(move || {
-                while let Ok((vk, down)) = rx.recv() {
-                    if let Some(win) = app_clone
-                        .get_webview_window("main")
-                        .or_else(|| app_clone.webview_windows().values().next().cloned())
-                    {
-                        let js = format!(
-                            "window.__onRemoteWinKey && window.__onRemoteWinKey({vk}, {down});"
-                        );
-                        let _ = win.eval(&js);
-                    }
-                }
-            });
-
-            std::thread::spawn(|| unsafe {
-                let mut msg = Msg {
-                    hwnd: 0,
-                    message: 0,
-                    w_param: 0,
-                    l_param: 0,
-                    time: 0,
-                    pt_x: 0,
-                    pt_y: 0,
-                };
-                // Ensure the thread message queue exists before installing the LL hook
-                PeekMessageW(&mut msg, 0, 0, 0, 0);
-                let hmod = GetModuleHandleW(std::ptr::null());
-                let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
-                while GetMessageW(&mut msg, 0, 0, 0) > 0 {
-                    TranslateMessage(&msg);
-                    DispatchMessageW(&msg);
-                }
-            });
+    pub fn init_on_main_thread(app: &tauri::AppHandle) {
+        if HOOK_STARTED.swap(true, Ordering::SeqCst) {
+            return;
         }
+        let (tx, rx) = mpsc::channel::<(u32, bool)>();
+        let _ = KEY_TX.set(tx);
+        let app_clone = app.clone();
+        std::thread::spawn(move || {
+            while let Ok((vk, down)) = rx.recv() {
+                if let Some(win) = app_clone
+                    .get_webview_window("main")
+                    .or_else(|| app_clone.webview_windows().values().next().cloned())
+                {
+                    let js = format!(
+                        "window.__onRemoteWinKey && window.__onRemoteWinKey({vk}, {down});"
+                    );
+                    let _ = win.eval(&js);
+                }
+            }
+        });
+        unsafe {
+            let hmod = GetModuleHandleW(std::ptr::null());
+            let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
+        }
+    }
+
+    pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
+        init_on_main_thread(app);
+        CAPTURE_ENABLED.store(enabled, Ordering::SeqCst);
     }
 }
 
@@ -384,6 +372,13 @@ fn main() {
     }
 
     tauri::Builder::default()
+        .setup(|app| {
+            #[cfg(windows)]
+            win_key_hook::init_on_main_thread(app.handle());
+            #[cfg(not(windows))]
+            let _ = app;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,
             lock_local_device,

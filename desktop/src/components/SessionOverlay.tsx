@@ -184,17 +184,17 @@ export function SessionOverlay({
           const started = performance.now();
           const qPreset = streamQualityRef.current;
           let captureArgs =
-            nextSeq <= 3
-              ? { maxWidth: 1024, quality: 62 }
+            nextSeq <= 2
+              ? { maxWidth: 1280, quality: 72 }
               : qPreset === 'ultra'
-              ? { maxWidth: 1920, quality: 84 }
+              ? { maxWidth: 1920, quality: 88 }
               : qPreset === 'balanced'
-              ? { maxWidth: 1600, quality: 78 }
-              : { maxWidth: 1280, quality: 70 };
-          if (nextSeq > 3 && congestedStreak >= 2) {
-            captureArgs = { maxWidth: 1280, quality: 65 };
-          } else if (nextSeq > 3 && (congestedStreak === 1 || lastRttMs > 450)) {
-            captureArgs = { maxWidth: 1440, quality: 72 };
+              ? { maxWidth: 1600, quality: 82 }
+              : { maxWidth: 1280, quality: 74 };
+          if (nextSeq > 2 && congestedStreak >= 2) {
+            captureArgs = { maxWidth: 1440, quality: 74 };
+          } else if (nextSeq > 2 && (congestedStreak === 1 || lastRttMs > 500)) {
+            captureArgs = { maxWidth: 1600, quality: 78 };
           }
           let sentOk: boolean | void = true;
           try {

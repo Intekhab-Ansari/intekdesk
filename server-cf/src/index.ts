@@ -125,12 +125,27 @@ export class RelayHub extends DurableObject<Env> {
             assigned_id: finalId,
           });
         } else {
-          // Same device reconnecting: close stale socket
+          // Same device reconnecting: clear activePeer before closing stale socket
+          // so cleanupPeer does not send a false SessionEnd to the connected peer.
+          const preservedPeer = existingAtt.activePeer;
+          existingAtt.activePeer = null;
+          this.setAttachment(existing, existingAtt);
           try {
             existing.close(1000, 'Replaced by new connection');
           } catch {
             // ignore
           }
+          this.setAttachment(ws, {
+            deviceId: finalId,
+            normId,
+            pubkey,
+            activePeer: preservedPeer,
+          });
+          this.safeSend(ws, {
+            type: 'Registered',
+            device_id: finalId,
+          });
+          return;
         }
       }
 
