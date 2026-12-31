@@ -18,7 +18,7 @@ export interface PlatformDownload {
   highlights: string[];
 }
 
-export const APP_VERSION = 'v0.2.68';
+export const APP_VERSION = 'v0.2.69';
 export const GITHUB_RELEASES_URL = 'https://github.com/Intekhab-Ansari/intekdesk/releases';
 
 /**

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   compareVersions,
+  FALLBACK_UPDATE_MANIFEST_URL,
   getInstalledVersion,
   setRuntimeAppVersion,
   UPDATE_CHECK_INTERVAL_MS,
@@ -34,11 +35,21 @@ export function useUpdateCheck() {
         }
       }
 
-      const response = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, {
-        cache: 'no-store',
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = (await response.json()) as UpdateManifest;
+      let data: UpdateManifest | null = null;
+      for (const url of [UPDATE_MANIFEST_URL, FALLBACK_UPDATE_MANIFEST_URL]) {
+        try {
+          const response = await fetch(`${url}?t=${Date.now()}`, {
+            cache: 'no-store',
+          });
+          if (response.ok) {
+            data = (await response.json()) as UpdateManifest;
+            break;
+          }
+        } catch {
+          // try fallback manifest URL
+        }
+      }
+      if (!data) throw new Error('Unable to reach update manifest');
 
       if (compareVersions(data.version, getInstalledVersion()) > 0) {
         setManifest(data);
