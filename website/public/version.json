@@ -1,16 +1,16 @@
 {
-  "version": "0.2.62",
+  "version": "0.2.63",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.62",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.63",
   "notes": [
-    "IntekDesk v0.2.62 — Eliminates screen flickering via double-buffered <canvas> + createImageBitmap rendering, and restores hMod in SetWindowsHookExW so the Windows key opens only on the remote PC."
+    "IntekDesk v0.2.63 — Fixes blank black canvas caused by Tauri CSP blocking fetch(data:) by decoding base64 directly to Blob + createImageBitmap."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.62/IntekDesk_0.2.62_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.62",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.62/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.62/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.62"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.63/IntekDesk_0.2.63_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.63",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.63/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.63/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.63"
   }
 }

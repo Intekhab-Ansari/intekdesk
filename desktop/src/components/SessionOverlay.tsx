@@ -320,8 +320,14 @@ export function SessionOverlay({
       }
       drawingBusyRef.current = { busy: true, startedAt: performance.now() };
       try {
-        const res = await fetch(frame.dataUrl);
-        const blob = await res.blob();
+        const commaIdx = frame.dataUrl.indexOf(',');
+        const b64 = commaIdx >= 0 ? frame.dataUrl.slice(commaIdx + 1) : frame.dataUrl;
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: 'image/jpeg' });
         const bitmap = await createImageBitmap(blob);
         if (!unmountedRef.current && canvasRef.current) {
           const c = canvasRef.current;
