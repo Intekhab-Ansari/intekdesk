@@ -1,16 +1,16 @@
 {
-  "version": "0.2.67",
+  "version": "0.2.68",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.67",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.68",
   "notes": [
-    "IntekDesk v0.2.67 — Prevents false SessionEnd when reconnecting on Cloudflare Workers, installs the Win-key hook on Tauri's main UI thread, and boosts stream quality to 1600p Q82 (1920p Q88 Ultra HD)."
+    "IntekDesk v0.2.68 — Upgrades downscale_bgra to bilinear filtering so thin text and UI elements stay crisp, and adds an unthrottled Web Worker timer for minimized capture."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.67/IntekDesk_0.2.67_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.67",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.67/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.67/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.67"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.68/IntekDesk_0.2.68_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.68",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.68/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.68/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.68"
   }
 }

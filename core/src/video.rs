@@ -37,23 +37,60 @@ pub fn downscale_bgra(frame: &CapturedFrame, max_width: u32) -> CapturedFrame {
         return frame.clone();
     }
 
-    let out_w = max_width;
-    let out_h = ((frame.height as u64 * out_w as u64) / frame.width as u64).max(1) as u32;
-    let mut out = vec![0u8; (out_w as usize) * (out_h as usize) * 4];
+    let src_w = frame.width as usize;
+    let src_h = frame.height as usize;
+    let out_w = max_width as usize;
+    let out_h = ((frame.height as u64 * max_width as u64) / frame.width as u64).max(1) as usize;
+    let mut out = vec![0u8; out_w * out_h * 4];
+
+    // Fixed-point 8-bit bilinear interpolation so thin text strokes never disappear.
+    let x_step = if out_w > 1 { ((src_w - 1) << 8) / (out_w - 1) } else { 0 };
+    let y_step = if out_h > 1 { ((src_h - 1) << 8) / (out_h - 1) } else { 0 };
 
     for y in 0..out_h {
-        let src_y = ((y as u64 * frame.height as u64) / out_h as u64) as usize;
+        let sy_fp = y * y_step;
+        let y0 = (sy_fp >> 8).min(src_h - 1);
+        let y1 = (y0 + 1).min(src_h - 1);
+        let fy = sy_fp & 0xFF;
+        let iy = 256 - fy;
+
+        let row0 = y0 * src_w * 4;
+        let row1 = y1 * src_w * 4;
+        let dst_row = y * out_w * 4;
+
         for x in 0..out_w {
-            let src_x = ((x as u64 * frame.width as u64) / out_w as u64) as usize;
-            let src_idx = (src_y * frame.width as usize + src_x) * 4;
-            let dst_idx = (y as usize * out_w as usize + x as usize) * 4;
-            out[dst_idx..dst_idx + 4].copy_from_slice(&frame.bgra[src_idx..src_idx + 4]);
+            let sx_fp = x * x_step;
+            let x0 = (sx_fp >> 8).min(src_w - 1);
+            let x1 = (x0 + 1).min(src_w - 1);
+            let fx = sx_fp & 0xFF;
+            let ix = 256 - fx;
+
+            let w00 = ix * iy;
+            let w10 = fx * iy;
+            let w01 = ix * fy;
+            let w11 = fx * fy;
+
+            let p00 = row0 + x0 * 4;
+            let p10 = row0 + x1 * 4;
+            let p01 = row1 + x0 * 4;
+            let p11 = row1 + x1 * 4;
+            let dst = dst_row + x * 4;
+
+            for c in 0..4 {
+                let val = (frame.bgra[p00 + c] as usize * w00
+                    + frame.bgra[p10 + c] as usize * w10
+                    + frame.bgra[p01 + c] as usize * w01
+                    + frame.bgra[p11 + c] as usize * w11
+                    + 32768)
+                    >> 16;
+                out[dst + c] = val as u8;
+            }
         }
     }
 
     CapturedFrame {
-        width: out_w,
-        height: out_h,
+        width: out_w as u32,
+        height: out_h as u32,
         bgra: out,
     }
 }

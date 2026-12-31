@@ -171,13 +171,46 @@ export function SessionOverlay({
         }
       ).__TAURI_INTERNALS__;
 
+      let timerWorker: Worker | null = null;
+      let workerUrl: string | null = null;
+      let tickId = 1;
+      const pendingTicks = new Map<number, () => void>();
+      try {
+        const blob = new Blob(
+          ['self.onmessage=function(e){setTimeout(function(){self.postMessage(e.data.id);},e.data.ms);};'],
+          { type: 'application/javascript' }
+        );
+        workerUrl = URL.createObjectURL(blob);
+        timerWorker = new Worker(workerUrl);
+        timerWorker.onmessage = (ev) => {
+          const resolve = pendingTicks.get(Number(ev.data));
+          if (resolve) {
+            pendingTicks.delete(Number(ev.data));
+            resolve();
+          }
+        };
+      } catch {
+        timerWorker = null;
+      }
+
+      const sleepUnthrottled = (ms: number) =>
+        new Promise<void>((resolve) => {
+          if (timerWorker) {
+            const id = tickId++;
+            pendingTicks.set(id, resolve);
+            timerWorker.postMessage({ id, ms });
+          } else {
+            setTimeout(resolve, ms);
+          }
+        });
+
       const loop = async () => {
         while (!stopped) {
           const inFlight = nextSeq - 1 - lastAckedSeq;
           const waitForAckTimedOut = performance.now() - lastSentAt > 600;
           const maxInFlight = hasAck && nextSeq > 3 ? 2 : 1;
           if (inFlight >= maxInFlight && !waitForAckTimedOut) {
-            await new Promise((r) => setTimeout(r, 20));
+            await sleepUnthrottled(20);
             continue;
           }
 
@@ -236,7 +269,7 @@ export function SessionOverlay({
           const elapsed = performance.now() - started;
           const targetInterval = sentOk === false ? 150 : 80;
           const waitMs = Math.max(16, targetInterval - elapsed);
-          await new Promise((r) => setTimeout(r, waitMs));
+          await sleepUnthrottled(waitMs);
         }
       };
 
@@ -244,6 +277,10 @@ export function SessionOverlay({
       return () => {
         stopped = true;
         window.removeEventListener('intekdesk-frame-ack', onAck);
+        pendingTicks.forEach((r) => r());
+        pendingTicks.clear();
+        timerWorker?.terminate();
+        if (workerUrl) URL.revokeObjectURL(workerUrl);
       };
     }
 
