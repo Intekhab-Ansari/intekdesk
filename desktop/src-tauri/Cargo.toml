@@ -1,6 +1,6 @@
 [package]
 name = "intekdesk-desktop-app"
-version = "0.2.65"
+version = "0.2.66"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 

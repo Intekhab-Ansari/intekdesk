@@ -373,6 +373,16 @@ async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<()
 }
 
 fn main() {
+    #[cfg(windows)]
+    {
+        let extra = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+        let merged = match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+            Ok(prev) if !prev.trim().is_empty() => format!("{prev} {extra}"),
+            _ => extra.to_string(),
+        };
+        std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", merged);
+    }
+
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,

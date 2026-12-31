@@ -1,16 +1,16 @@
 {
-  "version": "0.2.65",
+  "version": "0.2.66",
   "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.65",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.66",
   "notes": [
-    "IntekDesk v0.2.65 — Eliminates the initial 10-second startup lag by using fast warmup frames and strict 1-in-flight pacing while P2P connects."
+    "IntekDesk v0.2.66 — Disables WebView2 background timer & occluded-window throttling so screen sharing never freezes when IntekDesk is minimized."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.65/IntekDesk_0.2.65_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.65",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.65/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.65/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.65"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.66/IntekDesk_0.2.66_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.66",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.66/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.66/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.66"
   }
 }
