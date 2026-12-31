@@ -23,7 +23,7 @@ export interface RemoteFrame {
 }
 
 export const RELAY_WS_STORAGE_KEY = 'intekdesk_relay_ws';
-export const DEFAULT_RELAY_WS_URL = 'wss://intekdesk-relay.onrender.com';
+export const DEFAULT_RELAY_WS_URL = 'wss://intekdesk-relay.ansariintekhab47.workers.dev';
 
 export function useRelayClient(
   myDeviceId: string,
@@ -35,17 +35,18 @@ export function useRelayClient(
 ) {
   const [relayUrl, setRelayUrl] = useState<string>(() => {
     const saved = localStorage.getItem(RELAY_WS_STORAGE_KEY);
-    const migrated = localStorage.getItem('intekdesk_relay_migrated_v2');
-    const isOldLocal =
+    const migrated = localStorage.getItem('intekdesk_relay_migrated_v3');
+    const isOld =
       !saved ||
       saved === 'ws://127.0.0.1:21117' ||
       saved.startsWith('ws://192.168.') ||
-      saved.includes('intekhab-relay.onrender.com');
-    if (saved && (migrated || !isOldLocal) && !saved.includes('intekhab-relay.onrender.com')) {
+      saved.includes('intekhab-relay.onrender.com') ||
+      saved.includes('intekdesk-relay.onrender.com');
+    if (saved && (migrated || !isOld) && !saved.includes('intekdesk-relay.onrender.com')) {
       return saved;
     }
     localStorage.setItem(RELAY_WS_STORAGE_KEY, DEFAULT_RELAY_WS_URL);
-    localStorage.setItem('intekdesk_relay_migrated_v2', '1');
+    localStorage.setItem('intekdesk_relay_migrated_v3', '1');
     return DEFAULT_RELAY_WS_URL;
   });
   const [relayStatus, setRelayStatus] = useState<RelayStatus>('connecting');

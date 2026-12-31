@@ -296,13 +296,13 @@ private fun IntekDeskApp() {
     }
     var serverAddr by remember {
         val saved = prefs.getString("server_addr", null)
-        val migrated = prefs.getBoolean("relay_migrated_v2", false)
-        val isOldLocal = saved == null || saved == "127.0.0.1:21116" || saved.startsWith("192.168.") || saved.startsWith("ws://192.168.")
-        val initial = if (saved != null && (migrated || !isOldLocal)) {
+        val migrated = prefs.getBoolean("relay_migrated_v3", false)
+        val isOld = saved == null || saved == "127.0.0.1:21116" || saved.startsWith("192.168.") || saved.startsWith("ws://192.168.") || saved.contains("intekdesk-relay.onrender.com")
+        val initial = if (saved != null && (migrated || !isOld) && !saved.contains("intekdesk-relay.onrender.com")) {
             saved
         } else {
-            "wss://intekdesk-relay.onrender.com".also {
-                prefs.edit().putString("server_addr", it).putBoolean("relay_migrated_v2", true).apply()
+            "wss://intekdesk-relay.ansariintekhab47.workers.dev".also {
+                prefs.edit().putString("server_addr", it).putBoolean("relay_migrated_v3", true).apply()
             }
         }
         mutableStateOf(initial)

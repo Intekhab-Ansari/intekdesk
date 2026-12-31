@@ -1,16 +1,16 @@
 {
-  "version": "0.2.57",
-  "releaseDate": "2026-12-30",
+  "version": "0.2.58",
+  "releaseDate": "2026-12-31",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.57",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.58",
   "notes": [
-    "IntekDesk v0.2.57 — Adds direct Peer-to-Peer WebRTC DataChannels for video & control (0% Render bandwidth during P2P, with automatic relay fallback)."
+    "IntekDesk v0.2.58 — Switches default signaling & relay server to Cloudflare Workers (zero sleep, Mumbai/global edge, lifetime free)."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.57/IntekDesk_0.2.57_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.57",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.57/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.57/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.57"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.58/IntekDesk_0.2.58_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.58",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.58/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.58/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.58"
   }
 }
