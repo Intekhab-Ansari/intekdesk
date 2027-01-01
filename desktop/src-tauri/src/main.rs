@@ -225,7 +225,7 @@ fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
 
 #[cfg(windows)]
 mod win_key_hook {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
     use std::sync::{mpsc, OnceLock};
     use tauri::Manager;
 
@@ -237,6 +237,20 @@ mod win_key_hook {
     const LLKHF_INJECTED: u32 = 0x0000_0010;
     const GA_ROOT: u32 = 2;
     const GA_ROOTOWNER: u32 = 3;
+
+    const WM_SIZE: u32 = 0x0005;
+    const SIZE_MINIMIZED: usize = 1;
+    const WM_ACTIVATE: u32 = 0x0006;
+    const WA_INACTIVE: usize = 0;
+    const WM_SYSCOMMAND: u32 = 0x0112;
+    const SC_MINIMIZE: usize = 0xF020;
+    const SC_RESTORE: usize = 0xF120;
+    const HWND_TOP: isize = 0;
+    const HWND_BOTTOM: isize = 1;
+    const SWP_NOSIZE: u32 = 0x0001;
+    const SWP_NOACTIVATE: u32 = 0x0010;
+    const SWP_SHOWWINDOW: u32 = 0x0040;
+    const SW_RESTORE: i32 = 9;
 
     #[repr(C)]
     struct KbdLlHookStruct {
@@ -258,6 +272,14 @@ mod win_key_hook {
         pt_y: i32,
     }
 
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
     #[link(name = "user32")]
     extern "system" {
         fn SetWindowsHookExW(
@@ -266,25 +288,48 @@ mod win_key_hook {
             hmod: isize,
             dw_thread_id: u32,
         ) -> isize;
+        fn UnhookWindowsHookEx(hhk: isize) -> i32;
         fn CallNextHookEx(hhk: isize, n_code: i32, w_param: usize, l_param: isize) -> isize;
         fn GetForegroundWindow() -> isize;
         fn GetAncestor(hwnd: isize, ga_flags: u32) -> isize;
-        fn GetWindowTextW(hwnd: isize, lp_string: *mut u16, n_max_count: i32) -> i32;
+        fn GetWindowThreadProcessId(hwnd: isize, lpdw_process_id: *mut u32) -> u32;
         fn GetMessageW(
             lp_msg: *mut Msg,
             hwnd: isize,
             w_msg_filter_min: u32,
             w_msg_filter_max: u32,
         ) -> i32;
-        fn PeekMessageW(
-            lp_msg: *mut Msg,
-            hwnd: isize,
-            w_msg_filter_min: u32,
-            w_msg_filter_max: u32,
-            w_remove_msg: u32,
-        ) -> i32;
         fn TranslateMessage(lp_msg: *const Msg) -> i32;
         fn DispatchMessageW(lp_msg: *const Msg) -> isize;
+        fn GetWindowRect(hwnd: isize, lp_rect: *mut Rect) -> i32;
+        fn SetWindowPos(
+            hwnd: isize,
+            hwnd_insert_after: isize,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            u_flags: u32,
+        ) -> i32;
+        fn ShowWindow(hwnd: isize, n_cmd_show: i32) -> i32;
+    }
+
+    #[link(name = "comctl32")]
+    extern "system" {
+        fn SetWindowSubclass(
+            hwnd: isize,
+            pfn_subclass: unsafe extern "system" fn(
+                isize,
+                u32,
+                usize,
+                isize,
+                usize,
+                usize,
+            ) -> isize,
+            u_id_subclass: usize,
+            dw_ref_data: usize,
+        ) -> i32;
+        fn DefSubclassProc(hwnd: isize, u_msg: u32, w_param: usize, l_param: isize) -> isize;
     }
 
     #[link(name = "kernel32")]
@@ -293,9 +338,87 @@ mod win_key_hook {
     }
 
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
+    static SHARING_ACTIVE: AtomicBool = AtomicBool::new(false);
+    static SOFT_MINIMIZED: AtomicBool = AtomicBool::new(false);
+    static SAVED_X: AtomicI32 = AtomicI32::new(100);
+    static SAVED_Y: AtomicI32 = AtomicI32::new(100);
     static MAIN_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+    static SELF_PID: AtomicU32 = AtomicU32::new(0);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
+    static SUBCLASS_STARTED: AtomicBool = AtomicBool::new(false);
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
+
+    unsafe fn soft_minimize(hwnd: isize) {
+        if hwnd == 0 {
+            return;
+        }
+        if !SOFT_MINIMIZED.swap(true, Ordering::SeqCst) {
+            let mut rect = Rect {
+                left: 100,
+                top: 100,
+                right: 0,
+                bottom: 0,
+            };
+            if GetWindowRect(hwnd, &mut rect) != 0 && rect.left > -10000 && rect.top > -10000 {
+                SAVED_X.store(rect.left, Ordering::Relaxed);
+                SAVED_Y.store(rect.top, Ordering::Relaxed);
+            }
+        }
+        let _ = SetWindowPos(
+            hwnd,
+            HWND_BOTTOM,
+            -32000,
+            -32000,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+    }
+
+    unsafe fn restore_from_soft_minimize(hwnd: isize) {
+        if hwnd == 0 {
+            return;
+        }
+        if SOFT_MINIMIZED.swap(false, Ordering::SeqCst) {
+            let x = SAVED_X.load(Ordering::Relaxed);
+            let y = SAVED_Y.load(Ordering::Relaxed);
+            let _ = SetWindowPos(hwnd, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+        }
+    }
+
+    unsafe extern "system" fn subclass_proc(
+        hwnd: isize,
+        u_msg: u32,
+        w_param: usize,
+        l_param: isize,
+        _u_id_subclass: usize,
+        _dw_ref_data: usize,
+    ) -> isize {
+        if u_msg == WM_SYSCOMMAND {
+            let cmd = w_param & 0xFFF0;
+            if cmd == SC_MINIMIZE && SHARING_ACTIVE.load(Ordering::Relaxed) {
+                soft_minimize(hwnd);
+                return 0;
+            }
+            if cmd == SC_RESTORE && SOFT_MINIMIZED.load(Ordering::Relaxed) {
+                restore_from_soft_minimize(hwnd);
+                return 0;
+            }
+        } else if u_msg == WM_SIZE
+            && w_param == SIZE_MINIMIZED
+            && SHARING_ACTIVE.load(Ordering::Relaxed)
+        {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+            soft_minimize(hwnd);
+            return 0;
+        } else if u_msg == WM_ACTIVATE
+            && (w_param & 0xFFFF) != WA_INACTIVE
+            && SOFT_MINIMIZED.load(Ordering::Relaxed)
+        {
+            restore_from_soft_minimize(hwnd);
+        }
+        DefSubclassProc(hwnd, u_msg, w_param, l_param)
+    }
 
     unsafe extern "system" fn low_level_kb_proc(
         code: i32,
@@ -311,18 +434,14 @@ mod win_key_hook {
                 let fg = GetForegroundWindow();
                 let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
                 let fg_owner = if fg != 0 { GetAncestor(fg, GA_ROOTOWNER) } else { 0 };
-                let mut is_intekdesk =
-                    target != 0 && (fg == target || fg_root == target || fg_owner == target);
-                if !is_intekdesk && fg != 0 {
-                    let mut title = [0u16; 64];
-                    let len = GetWindowTextW(fg_root.max(fg), title.as_mut_ptr(), 64);
-                    if len > 0 {
-                        let s = String::from_utf16_lossy(&title[..len as usize]);
-                        if s.contains("IntekDesk") {
-                            is_intekdesk = true;
-                        }
-                    }
+                let mut fg_pid: u32 = 0;
+                if fg != 0 {
+                    let _ = GetWindowThreadProcessId(fg, &mut fg_pid);
                 }
+                let self_pid = SELF_PID.load(Ordering::Relaxed);
+                let is_intekdesk = (target != 0
+                    && (fg == target || fg_root == target || fg_owner == target))
+                    || (self_pid != 0 && fg_pid == self_pid);
                 if is_intekdesk {
                     let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
                     let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
@@ -338,43 +457,85 @@ mod win_key_hook {
         CallNextHookEx(0, code, w_param, l_param)
     }
 
-    pub fn init_on_main_thread(app: &tauri::AppHandle) {
+    fn refresh_hwnd_and_subclass(app: &tauri::AppHandle) {
         if let Some(win) = app
             .get_webview_window("main")
             .or_else(|| app.webview_windows().values().next().cloned())
         {
             if let Ok(hwnd) = win.hwnd() {
-                MAIN_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
-            }
-        }
-        if HOOK_STARTED.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let (tx, rx) = mpsc::channel::<(u32, bool)>();
-        let _ = KEY_TX.set(tx);
-        let app_clone = app.clone();
-        std::thread::spawn(move || {
-            while let Ok((vk, down)) = rx.recv() {
-                if let Some(win) = app_clone
-                    .get_webview_window("main")
-                    .or_else(|| app_clone.webview_windows().values().next().cloned())
-                {
-                    let js = format!(
-                        "window.__onRemoteWinKey && window.__onRemoteWinKey({vk}, {down});"
-                    );
-                    let _ = win.eval(&js);
+                let h = hwnd.0 as isize;
+                MAIN_HWND.store(h, Ordering::SeqCst);
+                if h != 0 && !SUBCLASS_STARTED.swap(true, Ordering::SeqCst) {
+                    unsafe {
+                        if SetWindowSubclass(h, subclass_proc, 1, 0) == 0 {
+                            SUBCLASS_STARTED.store(false, Ordering::SeqCst);
+                        }
+                    }
                 }
             }
-        });
-        unsafe {
-            let hmod = GetModuleHandleW(std::ptr::null());
-            let _hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
+        }
+    }
+
+    pub fn init_on_main_thread(app: &tauri::AppHandle) {
+        SELF_PID.store(std::process::id(), Ordering::SeqCst);
+        refresh_hwnd_and_subclass(app);
+
+        if KEY_TX.get().is_none() {
+            let (tx, rx) = mpsc::channel::<(u32, bool)>();
+            if KEY_TX.set(tx).is_ok() {
+                let app_clone = app.clone();
+                std::thread::spawn(move || {
+                    while let Ok((vk, down)) = rx.recv() {
+                        if let Some(win) = app_clone
+                            .get_webview_window("main")
+                            .or_else(|| app_clone.webview_windows().values().next().cloned())
+                        {
+                            let js = format!(
+                                "window.__onRemoteWinKey && window.__onRemoteWinKey({vk}, {down});"
+                            );
+                            let _ = win.eval(&js);
+                        }
+                    }
+                });
+            }
+        }
+
+        if !HOOK_STARTED.swap(true, Ordering::SeqCst) {
+            std::thread::spawn(|| unsafe {
+                let hmod = GetModuleHandleW(std::ptr::null());
+                let hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
+                if hook == 0 {
+                    HOOK_STARTED.store(false, Ordering::SeqCst);
+                    return;
+                }
+                let mut msg: Msg = std::mem::zeroed();
+                while GetMessageW(&mut msg, 0, 0, 0) > 0 {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                let _ = UnhookWindowsHookEx(hook);
+            });
         }
     }
 
     pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
         init_on_main_thread(app);
         CAPTURE_ENABLED.store(enabled, Ordering::SeqCst);
+    }
+
+    pub fn set_sharing_active(app: &tauri::AppHandle, active: bool) {
+        init_on_main_thread(app);
+        SHARING_ACTIVE.store(active, Ordering::SeqCst);
+        if !active && SOFT_MINIMIZED.load(Ordering::Relaxed) {
+            let app_clone = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                refresh_hwnd_and_subclass(&app_clone);
+                let h = MAIN_HWND.load(Ordering::Relaxed);
+                unsafe {
+                    restore_from_soft_minimize(h);
+                }
+            });
+        }
     }
 }
 
@@ -384,6 +545,14 @@ fn set_capture_win_key(app: tauri::AppHandle, enabled: bool) {
     win_key_hook::set_enabled(&app, enabled);
     #[cfg(not(windows))]
     let _ = (app, enabled);
+}
+
+#[tauri::command]
+fn set_sharing_active(app: tauri::AppHandle, active: bool) {
+    #[cfg(windows)]
+    win_key_hook::set_sharing_active(&app, active);
+    #[cfg(not(windows))]
+    let _ = (app, active);
 }
 
 #[tauri::command]
@@ -452,7 +621,8 @@ fn main() {
             download_windows_update,
             launch_windows_update,
             install_windows_update,
-            set_capture_win_key
+            set_capture_win_key,
+            set_sharing_active
         ])
         .run(tauri::generate_context!())
         .expect("error while running IntekDesk desktop app");

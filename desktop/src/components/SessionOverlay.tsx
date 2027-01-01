@@ -511,6 +511,23 @@ export function SessionOverlay({
     };
   }, [role, permissions.controlInput]);
 
+  useEffect(() => {
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).__TAURI_INTERNALS__;
+    const active = role === 'host' && hostSharing;
+    void tauri?.invoke?.('set_sharing_active', { active }).catch(() => {});
+    return () => {
+      if (active) {
+        void tauri?.invoke?.('set_sharing_active', { active: false }).catch(() => {});
+      }
+    };
+  }, [role, hostSharing]);
+
   const toggleFullscreen = async () => {
     try {
       if (document.fullscreenElement) {
