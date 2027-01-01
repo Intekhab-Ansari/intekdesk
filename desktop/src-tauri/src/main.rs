@@ -345,6 +345,7 @@ mod win_key_hook {
     extern "system" {
         fn GetModuleHandleW(lp_module_name: *const u16) -> isize;
         fn GetLastError() -> u32;
+        fn GetTickCount64() -> u64;
     }
 
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
@@ -365,7 +366,8 @@ mod win_key_hook {
 
     fn diag(msg: String) {
         if let Some(tx) = LOG_TX.get() {
-            let _ = tx.send(msg);
+            let ms = unsafe { GetTickCount64() };
+            let _ = tx.send(format!("[{ms}] {msg}"));
         }
     }
 
@@ -502,8 +504,9 @@ mod win_key_hook {
                     || (IS_FOREGROUND.load(Ordering::Relaxed) && not_iconic);
                 let block = cap && !is_injected && is_intekdesk;
                 diag(format!(
-                    "[win] vk=0x{:X} wp=0x{:X} flags=0x{:X} cap={cap} inj={is_injected} fg={fg} root={fg_root} own={fg_owner} fg_pid={fg_pid} self_pid={self_pid} target={target} is_fg={} is_id={is_intekdesk} block={block}",
+                    "[win] vk=0x{:X} sc=0x{:X} wp=0x{:X} flags=0x{:X} cap={cap} inj={is_injected} fg={fg} root={fg_root} own={fg_owner} fg_pid={fg_pid} self_pid={self_pid} target={target} is_fg={} is_id={is_intekdesk} block={block}",
                     kb.vk_code,
+                    kb.scan_code,
                     w_param,
                     kb.flags,
                     IS_FOREGROUND.load(Ordering::Relaxed)
@@ -827,6 +830,22 @@ fn set_sharing_active(
 }
 
 #[tauri::command]
+fn set_window_theme(app: tauri::AppHandle, dark: bool) {
+    use tauri::Manager;
+    if let Some(win) = app
+        .get_webview_window("main")
+        .or_else(|| app.webview_windows().values().next().cloned())
+    {
+        let theme = if dark {
+            tauri::Theme::Dark
+        } else {
+            tauri::Theme::Light
+        };
+        let _ = win.set_theme(Some(theme));
+    }
+}
+
+#[tauri::command]
 async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<(), String> {
     download_windows_update(url).await?;
     launch_windows_update(app)
@@ -893,7 +912,8 @@ fn main() {
             launch_windows_update,
             install_windows_update,
             set_capture_win_key,
-            set_sharing_active
+            set_sharing_active,
+            set_window_theme
         ])
         .run(tauri::generate_context!())
         .expect("error while running IntekDesk desktop app");

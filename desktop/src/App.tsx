@@ -291,6 +291,18 @@ export default function App() {
   const [relayInput, setRelayInput] = useState(relayUrl);
 
   useEffect(() => {
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).__TAURI_INTERNALS__;
+    const dark = activeDevice ? true : theme === 'dark';
+    void tauri?.invoke?.('set_window_theme', { dark }).catch(() => {});
+  }, [theme, activeDevice]);
+
+  useEffect(() => {
     if (!activeDevice || !remoteFrame) return;
     if (remoteFrame.height > remoteFrame.width && remoteFrame.width <= 900 && activeDevice.platform !== 'android') {
       const normCurr = activeDevice.id.replace(/[-\s]/g, '');
