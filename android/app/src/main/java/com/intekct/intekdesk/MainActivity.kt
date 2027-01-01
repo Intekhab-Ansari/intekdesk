@@ -52,9 +52,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Person
@@ -78,10 +81,14 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -140,8 +147,52 @@ private val IntekBorder = Color(0xFF1E3256)
 private val IntekRoyalBlue = Color(0xFF0A7AFF)
 private val IntekCyan = Color(0xFF38BDF8)
 private val IntekSlate = Color(0xFF94A3B8)
-private val IntekGreen = Color(0xFF34D399)
-private val IntekRed = Color(0xFFF87171)
+private val IntekGreen = Color(0xFF10B981)
+private val IntekRed = Color(0xFFEF4444)
+
+private data class IntekPalette(
+    val isLight: Boolean,
+    val bg: Color,
+    val card: Color,
+    val cardAlt: Color,
+    val border: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val accent: Color,
+    val accentSoft: Color,
+    val green: Color,
+    val red: Color,
+)
+
+private val LightPalette = IntekPalette(
+    isLight = true,
+    bg = Color(0xFFF4F7FB),
+    card = Color(0xFFFFFFFF),
+    cardAlt = Color(0xFFF8FAFC),
+    border = Color(0xFFE2E8F0),
+    textPrimary = Color(0xFF0F172A),
+    textSecondary = Color(0xFF64748B),
+    accent = IntekRoyalBlue,
+    accentSoft = Color(0xFF0A7AFF),
+    green = Color(0xFF059669),
+    red = Color(0xFFDC2626),
+)
+
+private val DarkPalette = IntekPalette(
+    isLight = false,
+    bg = IntekNavy,
+    card = IntekSurface,
+    cardAlt = IntekSurfaceAlt,
+    border = IntekBorder,
+    textPrimary = Color.White,
+    textSecondary = IntekSlate,
+    accent = IntekRoyalBlue,
+    accentSoft = IntekCyan,
+    green = Color(0xFF34D399),
+    red = Color(0xFFF87171),
+)
+
+private val LocalIntekPalette = compositionLocalOf { LightPalette }
 
 private val IntekColorScheme = darkColorScheme(
     primary = IntekRoyalBlue,
@@ -149,6 +200,14 @@ private val IntekColorScheme = darkColorScheme(
     surface = IntekSurface,
     onPrimary = Color.White,
     onBackground = Color.White,
+)
+
+private val IntekLightColorScheme = lightColorScheme(
+    primary = IntekRoyalBlue,
+    background = Color(0xFFF4F7FB),
+    surface = Color.White,
+    onPrimary = Color.White,
+    onBackground = Color(0xFF0F172A),
 )
 
 private data class SavedPeer(
@@ -278,6 +337,10 @@ private data class IncomingConnectRequest(
 private fun IntekDeskApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("intekdesk_prefs", Context.MODE_PRIVATE) }
+    var isLightTheme by remember {
+        mutableStateOf(prefs.getBoolean("app_theme_light", true))
+    }
+    val pal = if (isLightTheme) LightPalette else DarkPalette
     var selectedTab by remember { mutableIntStateOf(0) }
     var myDeviceId by remember {
         mutableStateOf(
@@ -322,7 +385,7 @@ private fun IntekDeskApp() {
         }
         mutableStateOf(initialTarget)
     }
-    var statusText by remember { mutableStateOf("Connecting to server…") }
+    var statusText by remember { mutableStateOf("Connecting…") }
     var statusColor by remember { mutableStateOf(IntekSlate) }
     var isBusy by remember { mutableStateOf(false) }
     var activeSessionPeer by remember { mutableStateOf<String?>(null) }
@@ -491,8 +554,8 @@ private fun IntekDeskApp() {
                                     action = ScreenShareService.ACTION_STOP
                                 }
                             )
-                            statusText = "Session ended by $fromId"
-                            statusColor = IntekSlate
+                            statusText = "Session ended"
+                            statusColor = pal.textSecondary
                         }
                     }
                 }
@@ -522,8 +585,8 @@ private fun IntekDeskApp() {
                             )
                             appScope.launch(Dispatchers.Main) {
                                 if (!isBusy) {
-                                    statusText = "Relay Connected ($addr)"
-                                    statusColor = IntekGreen
+                                    statusText = "Online · Ready to Connect"
+                                    statusColor = pal.green
                                 }
                             }
                         }
@@ -546,8 +609,8 @@ private fun IntekDeskApp() {
                             relaySender = null
                             appScope.launch(Dispatchers.Main) {
                                 if (!isBusy) {
-                                    statusText = "Relay offline ($addr)"
-                                    statusColor = IntekRed
+                                    statusText = "Offline · Check Internet"
+                                    statusColor = pal.red
                                 }
                             }
                             closedLatch.complete(Unit)
@@ -581,8 +644,8 @@ private fun IntekDeskApp() {
 
                             withContext(Dispatchers.Main) {
                                 if (!isBusy) {
-                                    statusText = "Relay Connected ($host:$port)"
-                                    statusColor = IntekGreen
+                                    statusText = "Online · Ready to Connect"
+                                    statusColor = pal.green
                                 }
                             }
 
@@ -595,8 +658,8 @@ private fun IntekDeskApp() {
                         relaySender = null
                         withContext(Dispatchers.Main) {
                             if (!isBusy) {
-                                statusText = "Relay offline ($serverAddr)"
-                                statusColor = IntekRed
+                                statusText = "Offline · Check Internet"
+                                statusColor = pal.red
                             }
                         }
                     }
@@ -606,22 +669,35 @@ private fun IntekDeskApp() {
         }
     }
 
+    val activityWindow = (context as? android.app.Activity)?.window
+    LaunchedEffect(isLightTheme) {
+        activityWindow?.statusBarColor = if (isLightTheme) 0xFFF4F7FB.toInt() else 0xFF050E1E.toInt()
+        activityWindow?.navigationBarColor = if (isLightTheme) 0xFFFFFFFF.toInt() else 0xFF0A1428.toInt()
+        if (activityWindow != null) {
+            androidx.core.view.WindowCompat.getInsetsController(activityWindow, activityWindow.decorView)
+                .isAppearanceLightStatusBars = isLightTheme
+        }
+    }
+
+    CompositionLocalProvider(LocalIntekPalette provides pal) {
+    MaterialTheme(colorScheme = if (isLightTheme) IntekLightColorScheme else IntekColorScheme) {
     Scaffold(
-        containerColor = IntekNavy,
+        containerColor = pal.bg,
         bottomBar = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(pal.bg)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = IntekSurface,
-                    shadowElevation = 12.dp,
+                    color = pal.card,
+                    shadowElevation = 10.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, IntekBorder, RoundedCornerShape(24.dp))
+                        .border(1.dp, pal.border, RoundedCornerShape(24.dp))
                 ) {
                     Row(
                         modifier = Modifier
@@ -640,7 +716,7 @@ private fun IntekDeskApp() {
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(if (selected) IntekRoyalBlue else Color.Transparent)
+                                    .background(if (selected) pal.accent else Color.Transparent)
                                     .clickable { selectedTab = index }
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -648,7 +724,7 @@ private fun IntekDeskApp() {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = label,
-                                    tint = if (selected) Color.White else IntekSlate,
+                                    tint = if (selected) Color.White else pal.textSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 if (selected) {
@@ -672,9 +748,67 @@ private fun IntekDeskApp() {
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
-            AppHeader(latestVersion = latestVersion, latestUrl = latestUrl)
+            AppHeader(
+                latestVersion = latestVersion,
+                latestUrl = latestUrl,
+                isLightTheme = isLightTheme,
+                onToggleTheme = {
+                    isLightTheme = !isLightTheme
+                    prefs.edit().putBoolean("app_theme_light", isLightTheme).apply()
+                }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, pal.border, RoundedCornerShape(14.dp)),
+                shape = RoundedCornerShape(14.dp),
+                color = pal.card
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(statusColor)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = statusText,
+                            color = pal.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(pal.accent.copy(alpha = 0.12f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "Free & Unlimited",
+                            color = pal.accent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
             if (activeSessionPeer != null && isHostingSession && minimizeShareCard) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
@@ -948,11 +1082,19 @@ private fun IntekDeskApp() {
             }
         )
     }
+    }
+    }
 }
 
 @Composable
-private fun AppHeader(latestVersion: String?, latestUrl: String) {
+private fun AppHeader(
+    latestVersion: String?,
+    latestUrl: String,
+    isLightTheme: Boolean,
+    onToggleTheme: () -> Unit
+) {
     val context = LocalContext.current
+    val pal = LocalIntekPalette.current
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -971,53 +1113,75 @@ private fun AppHeader(latestVersion: String?, latestUrl: String) {
                 Column {
                     Text(
                         text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = Color.White)) { append("Intek") }
-                            withStyle(SpanStyle(color = IntekRoyalBlue)) { append("Desk") }
+                            withStyle(SpanStyle(color = pal.textPrimary)) { append("Intek") }
+                            withStyle(SpanStyle(color = pal.accent)) { append("Desk") }
                         },
-                        fontSize = 22.sp,
+                        fontSize = 21.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = if (NativeCore.isLoaded) {
-                            "RUST CORE v${NativeCore.nativeCoreVersion()} · E2EE"
-                        } else {
-                            "REMOTE CONTROL · NO LIMITS"
-                        },
-                        color = IntekSlate,
-                        fontSize = 10.sp,
-                        letterSpacing = 1.2.sp,
-                        fontFamily = FontFamily.Monospace
+                        text = "Screen Share & Control",
+                        color = pal.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
                     )
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(IntekGreen.copy(alpha = 0.14f))
-                    .border(1.dp, IntekGreen.copy(alpha = 0.3f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = IntekGreen, modifier = Modifier.size(12.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Private", color = IntekGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(pal.card)
+                        .border(1.dp, pal.border, RoundedCornerShape(50))
+                        .clickable { onToggleTheme() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (isLightTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                        contentDescription = "Switch Theme",
+                        tint = if (isLightTheme) pal.textPrimary else Color(0xFFFCD34D),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isLightTheme) "Dark" else "Light",
+                        color = pal.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(pal.green.copy(alpha = 0.12f))
+                        .border(1.dp, pal.green.copy(alpha = 0.3f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = pal.green, modifier = Modifier.size(12.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Private", color = pal.green, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
 
         if (latestVersion != null) {
             var downloading by remember { mutableStateOf(false) }
             var progress by remember { mutableFloatStateOf(0f) }
-            var updateMsg by remember { mutableStateOf("Update available: v$latestVersion") }
+            var updateMsg by remember { mutableStateOf("Update ready: v$latestVersion") }
             val scope = rememberCoroutineScope()
 
             Spacer(modifier = Modifier.height(12.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(IntekRoyalBlue.copy(alpha = 0.14f))
-                    .border(1.dp, IntekRoyalBlue.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(pal.accent.copy(alpha = if (pal.isLight) 0.09f else 0.16f))
+                    .border(1.dp, pal.accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                     .clickable(enabled = !downloading) {
                         downloading = true
                         updateMsg = "Downloading v$latestVersion..."
@@ -1045,14 +1209,17 @@ private fun AppHeader(latestVersion: String?, latestUrl: String) {
                 ) {
                     Text(
                         text = updateMsg,
-                        color = Color.White,
+                        color = pal.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (downloading) "${(progress * 100).toInt()}%" else "Update Now",
-                        color = IntekRoyalBlue,
+                        color = pal.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1065,8 +1232,8 @@ private fun AppHeader(latestVersion: String?, latestUrl: String) {
                             .fillMaxWidth()
                             .height(5.dp)
                             .clip(RoundedCornerShape(50)),
-                        color = IntekRoyalBlue,
-                        trackColor = Color.White.copy(alpha = 0.12f)
+                        color = pal.accent,
+                        trackColor = pal.border
                     )
                 }
             }
@@ -1091,9 +1258,11 @@ private fun DevicesTab(
     onLaunchStream: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val pal = LocalIntekPalette.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
+    var copiedLink by remember { mutableStateOf(false) }
     var editingName by remember { mutableStateOf(false) }
     var showServerSettings by remember { mutableStateOf(false) }
     var touchControlEnabled by remember { mutableStateOf(IntekDeskAccessibilityService.instance != null) }
@@ -1112,9 +1281,10 @@ private fun DevicesTab(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
+            .border(1.dp, pal.border, RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
-        color = IntekSurfaceAlt
+        color = pal.card,
+        shadowElevation = if (pal.isLight) 4.dp else 0.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1123,17 +1293,17 @@ private fun DevicesTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "YOUR DEVICE ID",
-                    color = IntekSlate,
+                    text = "SHARE THIS SCREEN",
+                    color = pal.accent,
                     fontSize = 11.sp,
-                    letterSpacing = 1.4.sp,
-                    fontWeight = FontWeight.SemiBold
+                    letterSpacing = 1.2.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(IntekSurface)
-                        .border(1.dp, IntekBorder, RoundedCornerShape(8.dp))
+                        .background(pal.cardAlt)
+                        .border(1.dp, pal.border, RoundedCornerShape(8.dp))
                         .clickable { onRotateId() }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1141,13 +1311,13 @@ private fun DevicesTab(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "New Device ID",
-                        tint = Color.White,
+                        tint = pal.textPrimary,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "New ID",
-                        color = Color.White,
+                        color = pal.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
@@ -1161,30 +1331,73 @@ private fun DevicesTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = myDeviceId,
-                    color = IntekCyan,
-                    fontSize = 25.sp,
+                    text = myDeviceId.replace("-", " "),
+                    color = pal.textPrimary,
+                    fontSize = 26.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                IconButton(
-                    onClick = {
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cb.setPrimaryClip(ClipData.newPlainText("IntekDesk ID", myDeviceId))
-                        copied = true
-                    },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(IntekSurfaceAlt)
-                ) {
-                    Icon(
-                        imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                        contentDescription = "Copy ID",
-                        tint = if (copied) IntekGreen else IntekRoyalBlue
-                    )
+                Spacer(modifier = Modifier.width(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pal.accent.copy(alpha = 0.12f))
+                            .clickable {
+                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cb.setPrimaryClip(ClipData.newPlainText("IntekDesk ID", myDeviceId))
+                                copied = true
+                                copiedLink = false
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy ID",
+                            tint = if (copied) pal.green else pal.accent,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (copied) "Copied" else "Copy",
+                            color = if (copied) pal.green else pal.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pal.cardAlt)
+                            .border(1.dp, pal.border, RoundedCornerShape(10.dp))
+                            .clickable {
+                                val cleanId = myDeviceId.replace("-", "").replace(" ", "")
+                                val url = "https://intekdesk.vercel.app/?connect=$cleanId"
+                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cb.setPrimaryClip(ClipData.newPlainText("IntekDesk Link", url))
+                                copiedLink = true
+                                copied = false
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (copiedLink) Icons.Rounded.Check else Icons.Rounded.Link,
+                            contentDescription = "Copy Link",
+                            tint = if (copiedLink) pal.green else pal.accent,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (copiedLink) "Copied" else "Link",
+                            color = pal.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -1192,7 +1405,8 @@ private fun DevicesTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(IntekSurface.copy(alpha = 0.7f))
+                    .background(pal.cardAlt)
+                    .border(1.dp, pal.border, RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1201,7 +1415,7 @@ private fun DevicesTab(
                     Icon(
                         imageVector = Icons.Rounded.Person,
                         contentDescription = null,
-                        tint = IntekCyan,
+                        tint = pal.accent,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1212,64 +1426,31 @@ private fun DevicesTab(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = IntekRoyalBlue,
-                                unfocusedBorderColor = IntekBorder,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
+                                focusedBorderColor = pal.accent,
+                                unfocusedBorderColor = pal.border,
+                                focusedTextColor = pal.textPrimary,
+                                unfocusedTextColor = pal.textPrimary,
                             )
                         )
                     } else {
                         Text(
                             text = myDeviceName,
-                            color = Color.White,
+                            color = pal.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (editingName) "Save" else "Edit Name",
-                    color = IntekCyan,
+                    color = pal.accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { editingName = !editingName }
                 )
-            }
-        }
-    }
-
-    Spacer(modifier = Modifier.height(14.dp))
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .border(1.dp, IntekGreen.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
-            shape = RoundedCornerShape(14.dp),
-            color = IntekSurface
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text("CONNECTION", color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
-                Spacer(modifier = Modifier.height(2.dp))
-                Text("Fast & Encrypted", color = IntekGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .border(1.dp, IntekRoyalBlue.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
-            shape = RoundedCornerShape(14.dp),
-            color = IntekSurface
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text("SESSION LIMIT", color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
-                Spacer(modifier = Modifier.height(2.dp))
-                Text("Free & Unlimited", color = IntekCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1280,9 +1461,9 @@ private fun DevicesTab(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, IntekRoyalBlue.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+                .border(1.dp, pal.accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
             shape = RoundedCornerShape(16.dp),
-            color = IntekSurfaceAlt
+            color = pal.card
         ) {
             Row(
                 modifier = Modifier
@@ -1294,13 +1475,13 @@ private fun DevicesTab(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Allow Remote Touch Control",
-                        color = Color.White,
+                        color = pal.textPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Tap Allow → enable IntekDesk once so your PC can tap & swipe.",
-                        color = IntekSlate,
+                        text = "Enable IntekDesk once so your PC can tap & swipe.",
+                        color = pal.textSecondary,
                         fontSize = 11.sp
                     )
                 }
@@ -1313,7 +1494,7 @@ private fun DevicesTab(
                         )
                     },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.accent)
                 ) {
                     Text("Allow", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -1322,15 +1503,14 @@ private fun DevicesTab(
         Spacer(modifier = Modifier.height(12.dp))
     }
 
-    Spacer(modifier = Modifier.height(14.dp))
-
     // Connect Card
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
-        color = IntekSurface
+            .border(1.dp, pal.border, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        color = pal.card,
+        shadowElevation = if (pal.isLight) 4.dp else 0.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1338,10 +1518,10 @@ private fun DevicesTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Connect to Friend", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Connect to a Device", color = pal.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = if (showServerSettings) "Hide Server" else "Server Settings",
-                    color = IntekCyan,
+                    text = if (showServerSettings) "Hide Settings" else "Settings",
+                    color = pal.accent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { showServerSettings = !showServerSettings }
@@ -1353,14 +1533,14 @@ private fun DevicesTab(
                 OutlinedTextField(
                     value = serverAddr,
                     onValueChange = onServerChange,
-                    label = { Text("Connection Server") },
+                    label = { Text("Server Address") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IntekRoyalBlue,
-                        unfocusedBorderColor = IntekBorder,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = pal.accent,
+                        unfocusedBorderColor = pal.border,
+                        focusedTextColor = pal.textPrimary,
+                        unfocusedTextColor = pal.textPrimary,
                     )
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1373,14 +1553,14 @@ private fun DevicesTab(
                     onTargetChange(digits.chunked(3).joinToString(" "))
                 },
                 label = { Text("Friend's 9-digit ID") },
-                placeholder = { Text("e.g. 390 553 704") },
+                placeholder = { Text("e.g. 814 209 663") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = IntekRoyalBlue,
-                    unfocusedBorderColor = IntekBorder,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = pal.accent,
+                    unfocusedBorderColor = pal.border,
+                    focusedTextColor = pal.textPrimary,
+                    unfocusedTextColor = pal.textPrimary,
                 )
             )
 
@@ -1392,10 +1572,10 @@ private fun DevicesTab(
                     if (targetId.isNotBlank()) {
                         onLaunchStream(targetId)
                     } else {
-                        onStatusUpdate("Checking connection...", IntekRoyalBlue, true)
+                        onStatusUpdate("Checking connection…", pal.accent, true)
                         scope.launch {
                             val res = testRelayConnection(serverAddr.trim(), myDeviceId, targetId.trim())
-                            onStatusUpdate(res.first, if (res.second) IntekGreen else IntekRed, false)
+                            onStatusUpdate(res.first, if (res.second) pal.green else pal.red, false)
                         }
                     }
                 },
@@ -1403,7 +1583,7 @@ private fun DevicesTab(
                     .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = pal.accent)
             ) {
                 Text(
                     text = when {
@@ -1435,14 +1615,16 @@ private fun DevicesTab(
                     text = statusText,
                     color = statusColor,
                     fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
     }
 
     Spacer(modifier = Modifier.height(18.dp))
-    Text("Saved Devices", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Text("Saved Devices", color = pal.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     Spacer(modifier = Modifier.height(10.dp))
 
     SAMPLE_PEERS.forEach { peer ->
@@ -1450,10 +1632,10 @@ private fun DevicesTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 10.dp)
-                .border(1.dp, IntekBorder, RoundedCornerShape(14.dp))
+                .border(1.dp, pal.border, RoundedCornerShape(14.dp))
                 .clickable { onTargetChange(peer.id) },
             shape = RoundedCornerShape(14.dp),
-            color = IntekSurface
+            color = pal.card
         ) {
             Row(
                 modifier = Modifier.padding(14.dp),
@@ -1461,40 +1643,31 @@ private fun DevicesTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(peer.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text("${peer.os} · ${peer.id}", color = IntekSlate, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    Text(peer.name, color = pal.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("${peer.os} · ${peer.id}", color = pal.textSecondary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(peer.latency, color = IntekGreen, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-                    Text(peer.mode, color = IntekRoyalBlue, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(peer.latency, color = pal.green, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    Text(peer.mode, color = pal.accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
     }
 
     Spacer(modifier = Modifier.height(10.dp))
-    Box(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        IntekRoyalBlue.copy(alpha = 0.22f),
-                        Color(0xFF6366F1).copy(alpha = 0.18f),
-                        IntekCyan.copy(alpha = 0.16f)
-                    )
-                )
-            )
-            .border(1.dp, IntekRoyalBlue.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-            .padding(14.dp)
+            .border(1.dp, pal.border, RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        color = pal.card
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
+                    .background(pal.cardAlt)
                     .clickable {
                         context.startActivity(
                             Intent(Intent.ACTION_VIEW, Uri.parse("https://intekdesk.vercel.app/"))
@@ -1507,23 +1680,23 @@ private fun DevicesTab(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(IntekRoyalBlue.copy(alpha = 0.25f)),
+                        .background(pal.accent.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Language, contentDescription = null, tint = IntekCyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Language, contentDescription = null, tint = pal.accent, modifier = Modifier.size(18.dp))
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("IntekDesk Website", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Downloads, guides & updates", color = IntekSlate, fontSize = 11.sp)
+                    Text("IntekDesk Website", color = pal.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Downloads, guides & updates", color = pal.textSecondary, fontSize = 11.sp)
                 }
-                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = IntekSlate, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = pal.textSecondary, modifier = Modifier.size(16.dp))
             }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(pal.cardAlt)
                     .clickable {
                         context.startActivity(
                             Intent(Intent.ACTION_VIEW, Uri.parse("https://intek-ct-technology.vercel.app/"))
@@ -1536,17 +1709,17 @@ private fun DevicesTab(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(IntekCyan.copy(alpha = 0.22f)),
+                        .background(pal.accent.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = IntekCyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = pal.accent, modifier = Modifier.size(18.dp))
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Explore More Tools", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Helpful apps by IntekCT", color = IntekCyan, fontSize = 11.sp)
+                    Text("Explore More Tools", color = pal.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Helpful apps by IntekCT", color = pal.accent, fontSize = 11.sp)
                 }
-                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = IntekCyan, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = pal.accent, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -1555,6 +1728,7 @@ private fun DevicesTab(
 @Composable
 private fun ControlTab() {
     val context = LocalContext.current
+    val pal = LocalIntekPalette.current
     val accessibilityEnabled = IntekDeskAccessibilityService.instance != null
     var allowInput by remember { mutableStateOf(true) }
     var allowAudio by remember { mutableStateOf(true) }
@@ -1564,16 +1738,16 @@ private fun ControlTab() {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+            .border(1.dp, pal.border, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = IntekSurface
+        color = pal.card
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Android Host Mode", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Phone Remote Control", color = pal.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Allow your PC or another device to control this phone wirelessly without root.",
-                color = IntekSlate,
+                text = "Allow your PC or another device to control this phone wirelessly.",
+                color = pal.textSecondary,
                 fontSize = 12.sp
             )
             Spacer(modifier = Modifier.height(14.dp))
@@ -1582,12 +1756,12 @@ private fun ControlTab() {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (accessibilityEnabled) IntekGreen.copy(alpha = 0.2f) else IntekRoyalBlue
+                    containerColor = if (accessibilityEnabled) pal.green.copy(alpha = 0.16f) else pal.accent
                 )
             ) {
                 Text(
-                    text = if (accessibilityEnabled) "Accessibility Service Active ✓" else "Enable Accessibility Control",
-                    color = if (accessibilityEnabled) IntekGreen else Color.White,
+                    text = if (accessibilityEnabled) "Touch Control Active ✓" else "Allow Touch Control",
+                    color = if (accessibilityEnabled) pal.green else Color.White,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -1599,42 +1773,24 @@ private fun ControlTab() {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+            .border(1.dp, pal.border, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = IntekSurface
+        color = pal.card
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Live Session Permissions", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("Session Permissions", color = pal.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             PermissionToggleRow("Allow Touch & Keyboard", allowInput) { allowInput = it }
             PermissionToggleRow("Stream Device Audio", allowAudio) { allowAudio = it }
-            PermissionToggleRow("Privacy Curtain (Host)", privacyCurtain) { privacyCurtain = it }
-            PermissionToggleRow("Virtual Gamepad Overlay", gamingPad) { gamingPad = it }
-        }
-    }
-
-    Spacer(modifier = Modifier.height(14.dp))
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
-        color = IntekSurface
-    ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Gamepad, contentDescription = null, tint = IntekRoyalBlue, modifier = Modifier.size(28.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text("ADB Turbo & Key Mapper Ready", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text("Connect via USB or Wireless ADB for screen-off mirroring.", color = IntekSlate, fontSize = 12.sp)
-            }
+            PermissionToggleRow("Hide Screen (Privacy)", privacyCurtain) { privacyCurtain = it }
+            PermissionToggleRow("On-Screen Gamepad", gamingPad) { gamingPad = it }
         }
     }
 }
 
 @Composable
 private fun PermissionToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val pal = LocalIntekPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1642,11 +1798,11 @@ private fun PermissionToggleRow(label: String, checked: Boolean, onChange: (Bool
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, color = Color.White, fontSize = 13.sp)
+        Text(label, color = pal.textPrimary, fontSize = 13.sp)
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IntekRoyalBlue)
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = pal.accent)
         )
     }
 }
@@ -1659,6 +1815,7 @@ private fun SecurityTab(
     onCheckUpdate: suspend () -> String
 ) {
     val context = LocalContext.current
+    val pal = LocalIntekPalette.current
     val scope = rememberCoroutineScope()
     var checkMsg by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -1666,27 +1823,25 @@ private fun SecurityTab(
     var dlProgress by remember { mutableFloatStateOf(0f) }
     var dlLabel by remember { mutableStateOf("") }
     val items = listOf(
-        "Session Encryption" to "Noise_XX_25519_ChaChaPoly_BLAKE2s",
-        "Device Identity" to "Ed25519 Key Pinning + 6-Digit SAS",
-        "Relay Privacy" to "Zero-Knowledge Blind Forwarding",
-        "Accessibility Policy" to "canRetrieveWindowContent = false",
-        "Native Rust Engine" to if (NativeCore.isLoaded) "Loaded (libintekdesk_core.so)" else "Fallback Mode"
+        "Encryption" to "Private End-to-End Encrypted",
+        "Device Verification" to "6-Digit Security Code",
+        "Privacy" to "No screen data stored on servers"
     )
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+            .border(1.dp, pal.border, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = IntekSurface
+        color = pal.card
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Zero-Trust Security", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Privacy & Security", color = pal.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
             items.forEach { (k, v) ->
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                    Text(k.uppercase(), color = IntekSlate, fontSize = 10.sp, letterSpacing = 1.2.sp)
-                    Text(v, color = IntekGreen, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    Text(k.uppercase(), color = pal.textSecondary, fontSize = 10.sp, letterSpacing = 1.1.sp)
+                    Text(v, color = pal.green, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -1697,9 +1852,9 @@ private fun SecurityTab(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, IntekBorder, RoundedCornerShape(16.dp)),
+            .border(1.dp, pal.border, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = IntekSurface
+        color = pal.card
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1708,15 +1863,18 @@ private fun SecurityTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("App Version", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("App Version", color = pal.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
                         text = checkMsg
-                            ?: if (latestVersion != null) "v$installedVersion installed · v$latestVersion available"
-                            else "v$installedVersion · Tap Check Updates",
-                        color = if (latestVersion != null) IntekRoyalBlue else IntekSlate,
-                        fontSize = 12.sp
+                            ?: if (latestVersion != null) "v$installedVersion · Update v$latestVersion ready"
+                            else "v$installedVersion · Up to date",
+                        color = if (latestVersion != null) pal.accent else pal.textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     enabled = !checking && !downloading,
                     onClick = {
@@ -1747,7 +1905,7 @@ private fun SecurityTab(
                         }
                     },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IntekRoyalBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.accent)
                 ) {
                     Text(
                         text = when {
@@ -1770,11 +1928,11 @@ private fun SecurityTab(
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = IntekRoyalBlue,
-                    trackColor = IntekBorder
+                    color = pal.accent,
+                    trackColor = pal.border
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(dlLabel, color = IntekSlate, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text(dlLabel, color = pal.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1876,12 +2034,9 @@ private suspend fun testRelayConnection(
             }
             val code = conn.responseCode
             if (code in 200..299) {
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(body)
-                val peers = json.optInt("connectedPeers", 0)
-                return@withContext "Online · Relay reachable ($peers peers connected)" to true
+                return@withContext "Online · Ready to Connect" to true
             }
-            return@withContext "Relay HTTP $code ($trimmed)" to false
+            return@withContext "Offline · Check Internet" to false
         }
 
         val parts = trimmed.split(":")

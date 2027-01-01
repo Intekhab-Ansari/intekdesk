@@ -1,16 +1,16 @@
 {
-  "version": "0.2.75",
+  "version": "0.2.76",
   "releaseDate": "2027-01-01",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.75",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.76",
   "notes": [
-    "IntekDesk v0.2.75 — Fixes Android Test Connection check for wss:// Cloudflare Workers URLs."
+    "IntekDesk v0.2.76 — Adds Light Mode + Dark Mode toggle to the Android mobile app, simplifies all status messages to one clean line, and refreshes the mobile UI."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.75/IntekDesk_0.2.75_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.75",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.75/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.75/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.75"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.76/IntekDesk_0.2.76_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.76",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.76/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.76/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.76"
   }
 }
