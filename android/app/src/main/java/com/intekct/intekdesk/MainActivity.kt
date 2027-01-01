@@ -266,26 +266,6 @@ private fun IntekSplashOverlay() {
     val iconScale = remember { Animatable(0.72f) }
     val contentAlpha = remember { Animatable(0f) }
 
-    var pointerDownPos by remember { mutableStateOf<Pair<Float, Float>?>(null) }
-    var pointerDownAt by remember { mutableStateOf(0L) }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                appScope.launch {
-                    val update = fetchLatestVersion()
-                    if (update != null && isNewerVersion(update.first, installedVersion)) {
-                        latestVersion = update.first
-                        latestUrl = update.second
-                    }
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
     LaunchedEffect(Unit) {
         launch {
             iconScale.animateTo(
