@@ -265,6 +265,17 @@ mod win_key_hook {
     }
 
     #[repr(C)]
+    struct Msg {
+        hwnd: isize,
+        message: u32,
+        w_param: usize,
+        l_param: isize,
+        time: u32,
+        pt_x: i32,
+        pt_y: i32,
+    }
+
+    #[repr(C)]
     struct Rect {
         left: i32,
         top: i32,
