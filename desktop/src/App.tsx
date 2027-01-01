@@ -28,6 +28,8 @@ import QRCode from 'qrcode';
 import { IncomingRequestModal } from './components/IncomingRequestModal';
 import { PairingModal } from './components/PairingModal';
 import { SessionOverlay } from './components/SessionOverlay';
+import { DiagLogCard } from './components/DiagLogCard';
+import { logDiag } from './utils/diagLog';
 import { UpdateBanner } from './components/UpdateBanner';
 import { getInstalledVersion } from './config/appMeta';
 import { useRelayClient } from './hooks/useRelayClient';
@@ -318,6 +320,22 @@ export default function App() {
       });
     }
   }, [activeDevice, remoteFrame]);
+
+  useEffect(() => {
+    const onError = (e: ErrorEvent) => {
+      logDiag('error', `${e.message} @ ${e.filename}:${e.lineno}`);
+    };
+    const onReject = (e: PromiseRejectionEvent) => {
+      logDiag('reject', String(e.reason));
+    };
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onReject);
+    logDiag('app', `Mounted IntekDesk v${getInstalledVersion()}`);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onReject);
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 850);
@@ -1004,6 +1022,7 @@ export default function App() {
 cargo run -p intekdesk-server --release`}
               </pre>
             </div>
+            <DiagLogCard isLight={isLight} />
           </section>
         )}
       </main>

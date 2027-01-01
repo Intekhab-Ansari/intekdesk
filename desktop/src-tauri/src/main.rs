@@ -65,7 +65,8 @@ fn lock_local_device() -> Result<(), String> {
 
 #[tauri::command]
 async fn capture_screen_jpeg(max_width: Option<u32>, quality: Option<u8>) -> Result<CapturedJpeg, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    let started = std::time::Instant::now();
+    let res = tauri::async_runtime::spawn_blocking(move || {
         let frame = capture_primary_screen().map_err(|e| e.to_string())?;
         let max_w = max_width.unwrap_or(1920).max(320);
         let out_frame = downscale_bgra(&frame, max_w);
@@ -85,7 +86,26 @@ async fn capture_screen_jpeg(max_width: Option<u32>, quality: Option<u8>) -> Res
         })
     })
     .await
-    .map_err(|e| format!("Capture task failed: {e}"))?
+    .map_err(|e| format!("Capture task failed: {e}"))?;
+    match &res {
+        Ok(c) => {
+            let ms = started.elapsed().as_millis();
+            if ms > 450 {
+                log_line(format!("[capture] slow {ms}ms {}x{} {}KB", c.w, c.h, c.jpeg.len() / 1024));
+            }
+        }
+        Err(err) => {
+            log_line(format!("[capture] ERROR: {err}"));
+        }
+    }
+    res
+}
+
+fn log_line(msg: String) {
+    #[cfg(windows)]
+    win_key_hook::diag(msg);
+    #[cfg(not(windows))]
+    let _ = msg;
 }
 
 #[tauri::command]
@@ -101,7 +121,7 @@ fn inject_remote_input(
     let x = nx.unwrap_or(0.5);
     let y = ny.unwrap_or(0.5);
     let btn = button.unwrap_or(0);
-    match kind.as_str() {
+    let res = match kind.as_str() {
         "mouse_move" => inject_input(&InputEvent::PointerMove { x, y }).map_err(|e| e.to_string()),
         "mouse_down" => inject_input(&InputEvent::PointerDown { button: btn, x, y }).map_err(|e| e.to_string()),
         "mouse_up" => inject_input(&InputEvent::PointerUp { button: btn, x, y }).map_err(|e| e.to_string()),
@@ -125,7 +145,13 @@ fn inject_remote_input(
         })
         .map_err(|e| e.to_string()),
         _ => Ok(()),
+    };
+    if let Err(ref err) = res {
+        log_line(format!("[input] ERROR kind={kind} kc={keycode:?} err={err}"));
+    } else if matches!(keycode, Some(91) | Some(92)) {
+        log_line(format!("[input] OK kind={kind} kc={keycode:?}"));
     }
+    res
 }
 
 #[tauri::command]
@@ -299,6 +325,8 @@ mod win_key_hook {
         fn GetForegroundWindow() -> isize;
         fn GetAncestor(hwnd: isize, ga_flags: u32) -> isize;
         fn GetWindowThreadProcessId(hwnd: isize, lpdw_process_id: *mut u32) -> u32;
+        fn GetClassNameW(hwnd: isize, lp_class_name: *mut u16, n_max_count: i32) -> i32;
+        fn GetWindowTextW(hwnd: isize, lp_string: *mut u16, n_max_count: i32) -> i32;
         fn GetMessageW(
             lp_msg: *mut Msg,
             hwnd: isize,
@@ -364,14 +392,35 @@ mod win_key_hook {
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
     static LOG_TX: OnceLock<mpsc::Sender<String>> = OnceLock::new();
 
-    fn diag(msg: String) {
+    pub fn diag(msg: String) {
         if let Some(tx) = LOG_TX.get() {
             let ms = unsafe { GetTickCount64() };
             let _ = tx.send(format!("[{ms}] {msg}"));
         }
     }
 
-    fn init_logger() {
+    pub fn log_path() -> std::path::PathBuf {
+        std::env::temp_dir().join("intekdesk_win_diag.log")
+    }
+
+    fn describe_window(hwnd: isize) -> String {
+        if hwnd == 0 {
+            return "hwnd=0".to_string();
+        }
+        unsafe {
+            let mut pid: u32 = 0;
+            let _ = GetWindowThreadProcessId(hwnd, &mut pid);
+            let mut cls_buf = [0u16; 96];
+            let cls_len = GetClassNameW(hwnd, cls_buf.as_mut_ptr(), 96).max(0) as usize;
+            let cls = String::from_utf16_lossy(&cls_buf[..cls_len]);
+            let mut txt_buf = [0u16; 96];
+            let txt_len = GetWindowTextW(hwnd, txt_buf.as_mut_ptr(), 96).max(0) as usize;
+            let txt = String::from_utf16_lossy(&txt_buf[..txt_len]);
+            format!("hwnd={hwnd} pid={pid} cls='{cls}' title='{txt}'")
+        }
+    }
+
+    pub fn init_logger() {
         if LOG_TX.get().is_some() {
             return;
         }
@@ -379,8 +428,24 @@ mod win_key_hook {
         if LOG_TX.set(tx).is_ok() {
             std::thread::spawn(move || {
                 use std::io::Write;
-                let path = std::env::temp_dir().join("intekdesk_win_diag.log");
-                let _ = std::fs::write(&path, "=== IntekDesk Win Diag ===\n");
+                let path = log_path();
+                if let Ok(meta) = std::fs::metadata(&path) {
+                    if meta.len() > 1_500_000 {
+                        let _ = std::fs::write(&path, "=== IntekDesk Log Trimmed ===\n");
+                    }
+                }
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&path)
+                {
+                    let _ = writeln!(
+                        f,
+                        "\n=== START v{} pid={} ===",
+                        env!("CARGO_PKG_VERSION"),
+                        std::process::id()
+                    );
+                }
                 while let Ok(line) = rx.recv() {
                     if let Ok(mut f) = std::fs::OpenOptions::new()
                         .create(true)
@@ -470,9 +535,22 @@ mod win_key_hook {
         if u_msg == WM_ACTIVATEAPP {
             let active = w_param != 0;
             IS_FOREGROUND.store(active, Ordering::Relaxed);
-            diag(format!("[sub] WM_ACTIVATEAPP active={active} hwnd={hwnd}"));
+            if !active {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                    let fg = unsafe { GetForegroundWindow() };
+                    diag(format!(
+                        "[sub] WM_ACTIVATEAPP active=false hwnd={hwnd} new_fg=({})",
+                        describe_window(fg)
+                    ));
+                });
+            } else {
+                diag(format!("[sub] WM_ACTIVATEAPP active=true hwnd={hwnd}"));
+            }
         } else if u_msg == WM_SIZE && w_param == SIZE_MINIMIZED && SHARING_ACTIVE.load(Ordering::Relaxed) {
-            diag(format!("[sub] Host minimized (WS_MINIMIZE) — Rust background sender taking over"));
+            diag("[sub] Host minimized (WS_MINIMIZE) — Rust background sender taking over".to_string());
+        } else if u_msg == WM_SIZE && w_param == 0 && SHARING_ACTIVE.load(Ordering::Relaxed) {
+            diag("[sub] Host restored (SIZE_RESTORED)".to_string());
         }
         DefSubclassProc(hwnd, u_msg, w_param, l_param)
     }
@@ -482,37 +560,44 @@ mod win_key_hook {
         w_param: usize,
         l_param: isize,
     ) -> isize {
-        if code >= 0 {
-            let kb = &*(l_param as *const KbdLlHookStruct);
-            let is_win = kb.vk_code == 0x5B || kb.vk_code == 0x5C;
-            if is_win {
-                let cap = CAPTURE_ENABLED.load(Ordering::Relaxed);
-                let is_injected = (kb.flags & LLKHF_INJECTED) != 0;
-                let target = MAIN_HWND.load(Ordering::Relaxed);
-                let fg = GetForegroundWindow();
-                let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
-                let fg_owner = if fg != 0 { GetAncestor(fg, GA_ROOTOWNER) } else { 0 };
-                let mut fg_pid: u32 = 0;
-                if fg != 0 {
-                    let _ = GetWindowThreadProcessId(fg, &mut fg_pid);
-                }
-                let self_pid = SELF_PID.load(Ordering::Relaxed);
-                let not_iconic = target != 0 && IsIconic(target) == 0;
-                let is_intekdesk = (target != 0
-                    && (fg == target || fg_root == target || fg_owner == target))
-                    || (self_pid != 0 && fg_pid == self_pid)
-                    || (IS_FOREGROUND.load(Ordering::Relaxed) && not_iconic);
-                let block = cap && !is_injected && is_intekdesk;
-                diag(format!(
-                    "[win] vk=0x{:X} sc=0x{:X} wp=0x{:X} flags=0x{:X} cap={cap} inj={is_injected} fg={fg} root={fg_root} own={fg_owner} fg_pid={fg_pid} self_pid={self_pid} target={target} is_fg={} is_id={is_intekdesk} block={block}",
-                    kb.vk_code,
-                    kb.scan_code,
-                    w_param,
-                    kb.flags,
-                    IS_FOREGROUND.load(Ordering::Relaxed)
-                ));
-                if block {
-                    let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
+        if code < 0 {
+            return CallNextHookEx(0, code, w_param, l_param);
+        }
+        let kb = &*(l_param as *const KbdLlHookStruct);
+        let is_win = kb.vk_code == 0x5B || kb.vk_code == 0x5C;
+        let is_sys_nav = matches!(
+            kb.vk_code,
+            0x09 | 0x11 | 0x12 | 0x1B | 0x5D | 0xA0..=0xA5
+        );
+        if is_win || (is_sys_nav && CAPTURE_ENABLED.load(Ordering::Relaxed)) {
+            let cap = CAPTURE_ENABLED.load(Ordering::Relaxed);
+            let is_injected = (kb.flags & LLKHF_INJECTED) != 0;
+            let target = MAIN_HWND.load(Ordering::Relaxed);
+            let fg = GetForegroundWindow();
+            let fg_root = if fg != 0 { GetAncestor(fg, GA_ROOT) } else { 0 };
+            let fg_owner = if fg != 0 { GetAncestor(fg, GA_ROOTOWNER) } else { 0 };
+            let mut fg_pid: u32 = 0;
+            if fg != 0 {
+                let _ = GetWindowThreadProcessId(fg, &mut fg_pid);
+            }
+            let self_pid = SELF_PID.load(Ordering::Relaxed);
+            let not_iconic = target != 0 && IsIconic(target) == 0;
+            let is_intekdesk = (target != 0
+                && (fg == target || fg_root == target || fg_owner == target))
+                || (self_pid != 0 && fg_pid == self_pid)
+                || (IS_FOREGROUND.load(Ordering::Relaxed) && not_iconic);
+            let block = is_win && cap && !is_injected && is_intekdesk;
+            let tag = if is_win { "win" } else { "syskey" };
+            diag(format!(
+                "[{tag}] vk=0x{:X} sc=0x{:X} wp=0x{:X} flags=0x{:X} cap={cap} inj={is_injected} fg={fg} root={fg_root} own={fg_owner} fg_pid={fg_pid} self_pid={self_pid} target={target} is_fg={} is_id={is_intekdesk} block={block}",
+                kb.vk_code,
+                kb.scan_code,
+                w_param,
+                kb.flags,
+                IS_FOREGROUND.load(Ordering::Relaxed)
+            ));
+            if block {
+                let down = w_param == WM_KEYDOWN || w_param == WM_SYSKEYDOWN;
                     let up = w_param == WM_KEYUP || w_param == WM_SYSKEYUP;
                     if down || up {
                         if let Some(tx) = KEY_TX.get() {
@@ -522,7 +607,6 @@ mod win_key_hook {
                     }
                 }
             }
-        }
         CallNextHookEx(0, code, w_param, l_param)
     }
 
@@ -534,6 +618,11 @@ mod win_key_hook {
             if let Ok(hwnd) = win.hwnd() {
                 let h = hwnd.0 as isize;
                 MAIN_HWND.store(h, Ordering::SeqCst);
+                let fg = unsafe { GetForegroundWindow() };
+                let fg_root = if fg != 0 { unsafe { GetAncestor(fg, GA_ROOT) } } else { 0 };
+                if h != 0 && (fg == h || fg_root == h) {
+                    IS_FOREGROUND.store(true, Ordering::Relaxed);
+                }
                 if h != 0 && !SUBCLASS_STARTED.swap(true, Ordering::SeqCst) {
                     unsafe {
                         let ok = SetWindowSubclass(h, subclass_proc, 1, 0);
@@ -822,15 +911,18 @@ mod win_key_hook {
         if let Ok(mut g) = lock.lock() {
             if active {
                 if let (Some(r), Some(f), Some(t)) = (relay_url, from_id, to_id) {
+                    diag(format!("[cmd] set_sharing_active active=true relay={r} from={f} to={t}"));
                     *g = Some((r, f, t));
+                } else {
+                    diag("[cmd] set_sharing_active active=true MISSING relay/from/to!".to_string());
                 }
             } else {
+                diag("[cmd] set_sharing_active active=false".to_string());
                 *g = None;
             }
         }
         SHARING_ACTIVE.store(active, Ordering::SeqCst);
         start_bg_stream_worker();
-        diag(format!("[cmd] set_sharing_active active={active}"));
         let app_clone = app.clone();
         let _ = app.run_on_main_thread(move || {
             init_on_main_thread(&app_clone);
@@ -858,6 +950,62 @@ fn set_sharing_active(
     win_key_hook::set_sharing_active(&app, active, relay_url, from_id, to_id);
     #[cfg(not(windows))]
     let _ = (app, active, relay_url, from_id, to_id);
+}
+
+#[tauri::command]
+fn append_diag_log(line: String) {
+    log_line(line);
+}
+
+#[tauri::command]
+fn read_diag_log(max_lines: Option<u32>) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        let path = win_key_hook::log_path();
+        if !path.exists() {
+            return Ok("No log entries yet.".to_string());
+        }
+        let content = std::fs::read_to_string(&path).map_err(|e| format!("Read error: {e}"))?;
+        let limit = max_lines.unwrap_or(250) as usize;
+        let lines: Vec<&str> = content.lines().collect();
+        let start = lines.len().saturating_sub(limit);
+        Ok(lines[start..].join("\n"))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = max_lines;
+        Ok("Logs are only stored on Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+fn clear_diag_log() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let path = win_key_hook::log_path();
+        std::fs::write(
+            &path,
+            format!(
+                "=== CLEARED v{} pid={} ===\n",
+                env!("CARGO_PKG_VERSION"),
+                std::process::id()
+            ),
+        )
+        .map_err(|e| format!("Clear error: {e}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn get_diag_log_path() -> String {
+    #[cfg(windows)]
+    {
+        win_key_hook::log_path().to_string_lossy().to_string()
+    }
+    #[cfg(not(windows))]
+    {
+        String::new()
+    }
 }
 
 #[tauri::command]
@@ -944,7 +1092,11 @@ fn main() {
             install_windows_update,
             set_capture_win_key,
             set_sharing_active,
-            set_window_theme
+            set_window_theme,
+            append_diag_log,
+            read_diag_log,
+            clear_diag_log,
+            get_diag_log_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running IntekDesk desktop app");

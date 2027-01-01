@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { logDiag } from '../utils/diagLog';
 
 export type RelayStatus = 'connecting' | 'connected' | 'offline';
 
@@ -186,18 +187,21 @@ export function useRelayClient(
   const wireDataChannel = useCallback(
     (dc: RTCDataChannel, peerId: string) => {
       dc.onopen = () => {
+        logDiag('p2p', `DC open label=${dc.label} peer=${peerId}`);
         const cur = p2pRef.current;
         if (cur && (cur.controlDc?.readyState === 'open' || cur.videoDc?.readyState === 'open')) {
           setP2pConnected(true);
         }
       };
       dc.onclose = () => {
+        logDiag('p2p', `DC close label=${dc.label} peer=${peerId}`);
         const cur = p2pRef.current;
         if (cur && cur.controlDc?.readyState !== 'open' && cur.videoDc?.readyState !== 'open') {
           setP2pConnected(false);
         }
       };
       dc.onerror = () => {
+        logDiag('p2p', `DC error label=${dc.label} peer=${peerId}`);
         try {
           dc.close();
         } catch {
@@ -271,6 +275,7 @@ export function useRelayClient(
       };
 
       pc.onconnectionstatechange = () => {
+        logDiag('p2p', `PC state=${pc.connectionState} ice=${pc.iceConnectionState} peer=${peerId}`);
         if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
           setP2pConnected(false);
         }
@@ -457,6 +462,7 @@ export function useRelayClient(
             } else if (msg.type === 'IdConflict' && typeof msg.assigned_id === 'string') {
               onIdAssignedRef.current?.(msg.assigned_id);
             } else if (msg.type === 'SessionEnd') {
+              logDiag('relay', `SessionEnd received from=${String(msg.from_id || '')}`);
               window.dispatchEvent(new CustomEvent('intekdesk-stream-stopped'));
               closeP2pRef.current();
               setRemoteFrame(null);
@@ -467,7 +473,8 @@ export function useRelayClient(
           }
         };
 
-        ws.onclose = () => {
+        ws.onclose = (ev) => {
+          logDiag('relay', `WS closed code=${ev.code} reason=${ev.reason || ''}`);
           if (heartbeatTimer !== null) {
             window.clearInterval(heartbeatTimer);
             heartbeatTimer = null;
@@ -482,6 +489,7 @@ export function useRelayClient(
         };
 
         ws.onerror = () => {
+          logDiag('relay', 'WS error');
           setRelayStatus('offline');
         };
       } catch {
@@ -568,6 +576,7 @@ export function useRelayClient(
 
   const sendSessionEnd = useCallback(
     (peerId: string) => {
+      logDiag('relay', `sendSessionEnd to=${peerId}`);
       const p2p = p2pRef.current;
       const normPeer = peerId.replace(/[-\s]/g, '');
       const stopJson = JSON.stringify({ kind: 'stream_stopped' });

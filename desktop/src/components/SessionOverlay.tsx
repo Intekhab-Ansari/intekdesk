@@ -22,6 +22,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { RemoteFrame } from '../hooks/useRelayClient';
+import { logDiag } from '../utils/diagLog';
 import { Device, SessionPermissions } from '../types';
 
 interface SessionOverlayProps {
@@ -278,7 +279,9 @@ export function SessionOverlay({
             }
           } catch (err) {
             if (!stopped) {
-              setHostError(err instanceof Error ? err.message : String(err));
+              const msg = err instanceof Error ? err.message : String(err);
+              logDiag('host', `capture_screen_jpeg error: ${msg}`);
+              setHostError(msg);
               setHostSharing(false);
               break;
             }
@@ -459,6 +462,7 @@ export function SessionOverlay({
     }
 
     winObj.__onRemoteWinKey = (keycode: number, down: boolean) => {
+      logDiag('winkey', `__onRemoteWinKey kc=${keycode} down=${down}`);
       if (down) {
         pressedKeys.add(keycode);
       } else {
@@ -566,6 +570,7 @@ export function SessionOverlay({
 
   useEffect(() => {
     const onStopped = () => {
+      logDiag('session', `stream_stopped received role=${role} peer=${device.id}`);
       if (role === 'host') {
         hostStreamRef.current?.getTracks().forEach((t) => t.stop());
         setHostSharing(false);
@@ -588,10 +593,14 @@ export function SessionOverlay({
     };
     window.addEventListener('intekdesk-stream-heartbeat', onHeartbeat);
     const watchdog = window.setInterval(() => {
-      if (lastStreamActivityRef.current > 0 && Date.now() - lastStreamActivityRef.current > 12000) {
-        setStreamEndedReason(
-          (prev) => prev ?? `Connection lost — ${device.name} stopped responding.`
-        );
+      const idleMs = Date.now() - lastStreamActivityRef.current;
+      if (lastStreamActivityRef.current > 0 && idleMs > 12000) {
+        setStreamEndedReason((prev) => {
+          if (!prev) {
+            logDiag('session', `watchdog timeout idleMs=${idleMs} peer=${device.id}`);
+          }
+          return prev ?? `Connection lost — ${device.name} stopped responding.`;
+        });
       }
     }, 1000);
     return () => {
