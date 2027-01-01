@@ -232,7 +232,27 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = IntekColorScheme) {
                 var showSplash by remember { mutableStateOf(true) }
-                LaunchedEffect(Unit) {
+                var pointerDownPos by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var pointerDownAt by remember { mutableStateOf(0L) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                appScope.launch {
+                    val update = fetchLatestVersion()
+                    if (update != null && isNewerVersion(update.first, installedVersion)) {
+                        latestVersion = update.first
+                        latestUrl = update.second
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
                     delay(950)
                     showSplash = false
                 }
@@ -265,6 +285,26 @@ private fun generateLocalId(): String {
 private fun IntekSplashOverlay() {
     val iconScale = remember { Animatable(0.72f) }
     val contentAlpha = remember { Animatable(0f) }
+
+    var pointerDownPos by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var pointerDownAt by remember { mutableStateOf(0L) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                appScope.launch {
+                    val update = fetchLatestVersion()
+                    if (update != null && isNewerVersion(update.first, installedVersion)) {
+                        latestVersion = update.first
+                        latestUrl = update.second
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         launch {
@@ -452,6 +492,26 @@ private fun IntekDeskApp() {
         }
     }
 
+    var pointerDownPos by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var pointerDownAt by remember { mutableStateOf(0L) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                appScope.launch {
+                    val update = fetchLatestVersion()
+                    if (update != null && isNewerVersion(update.first, installedVersion)) {
+                        latestVersion = update.first
+                        latestUrl = update.second
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             val update = fetchLatestVersion()
@@ -505,6 +565,59 @@ private fun IntekDeskApp() {
                                     val nx = p.optDouble("nx", 0.5).toFloat().coerceIn(0f, 1f)
                                     val ny = p.optDouble("ny", 0.5).toFloat().coerceIn(0f, 1f)
                                     svc?.dispatchTap(nx * sw, ny * sh)
+                                }
+                                "mouse_down" -> {
+                                    val button = p.optInt("button", 0)
+                                    if (button == 1) {
+                                        svc?.performSystemAction("back")
+                                    } else {
+                                        val nx = p.optDouble("nx", 0.5).toFloat().coerceIn(0f, 1f)
+                                        val ny = p.optDouble("ny", 0.5).toFloat().coerceIn(0f, 1f)
+                                        pointerDownPos = nx to ny
+                                        pointerDownAt = System.currentTimeMillis()
+                                    }
+                                }
+                                "mouse_up" -> {
+                                    val button = p.optInt("button", 0)
+                                    if (button != 1) {
+                                        val nx = p.optDouble("nx", 0.5).toFloat().coerceIn(0f, 1f)
+                                        val ny = p.optDouble("ny", 0.5).toFloat().coerceIn(0f, 1f)
+                                        val start = pointerDownPos
+                                        pointerDownPos = null
+                                        if (start != null) {
+                                            val dx = (nx - start.first) * sw
+                                            val dy = (ny - start.second) * sh
+                                            val dist = kotlin.math.hypot(dx, dy)
+                                            if (dist < 18f) {
+                                                val held = System.currentTimeMillis() - pointerDownAt
+                                                svc?.dispatchTap(nx * sw, ny * sh, if (held > 450L) 600L else 65L)
+                                            } else {
+                                                svc?.dispatchSwipe(
+                                                    start.first * sw,
+                                                    start.second * sh,
+                                                    nx * sw,
+                                                    ny * sh,
+                                                    220L
+                                                )
+                                            }
+                                        } else {
+                                            svc?.dispatchTap(nx * sw, ny * sh)
+                                        }
+                                    }
+                                }
+                                "wheel" -> {
+                                    val dy = p.optDouble("dy", 0.0).toFloat()
+                                    if (dy != 0f) {
+                                        val yStart = 0.55f * sh
+                                        val yEnd = (0.55f + dy.coerceIn(-1f, 1f) * 0.25f).coerceIn(0.15f, 0.85f) * sh
+                                        svc?.dispatchSwipe(0.5f * sw, yStart, 0.5f * sw, yEnd, 180L)
+                                    }
+                                }
+                                "key_down" -> {
+                                    when (p.optInt("keycode", 0)) {
+                                        91, 92 -> svc?.performSystemAction("home")
+                                        27 -> svc?.performSystemAction("back")
+                                    }
                                 }
                                 "swipe" -> {
                                     val x1 = p.optDouble("nx1", 0.5).toFloat().coerceIn(0f, 1f) * sw

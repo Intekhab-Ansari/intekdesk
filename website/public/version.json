@@ -1,16 +1,16 @@
 {
-  "version": "0.2.76",
+  "version": "0.2.77",
   "releaseDate": "2027-01-01",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.76",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.77",
   "notes": [
-    "IntekDesk v0.2.76 — Adds Light Mode + Dark Mode toggle to the Android mobile app, simplifies all status messages to one clean line, and refreshes the mobile UI."
+    "IntekDesk v0.2.77 — Fixes PC-to-Mobile touch, swipe, scroll, Home, and Back control, and refreshes update checks on app resume."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.76/IntekDesk_0.2.76_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.76",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.76/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.76/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.76"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.77/IntekDesk_0.2.77_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.77",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.77/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.77/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.77"
   }
 }
