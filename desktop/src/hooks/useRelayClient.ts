@@ -133,6 +133,10 @@ export function useRelayClient(
         });
       } else if (p.kind === 'frame_ack' && typeof p.seq === 'number') {
         window.dispatchEvent(new CustomEvent('intekdesk-frame-ack', { detail: p.seq }));
+      } else if (p.kind === 'heartbeat') {
+        window.dispatchEvent(new CustomEvent('intekdesk-stream-heartbeat'));
+      } else if (p.kind === 'stream_stopped') {
+        window.dispatchEvent(new CustomEvent('intekdesk-stream-stopped'));
       } else if (
         p.kind === 'mouse_move' ||
         p.kind === 'mouse_down' ||

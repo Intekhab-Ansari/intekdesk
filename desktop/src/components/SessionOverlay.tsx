@@ -30,6 +30,7 @@ interface SessionOverlayProps {
   p2pConnected?: boolean;
   permissions: SessionPermissions;
   remoteFrame: RemoteFrame | null;
+  sessionEndedMessage?: string | null;
   onSendControl: (payload: Record<string, unknown>) => boolean | void;
   onTogglePermission: (key: keyof SessionPermissions) => void;
   onDisconnect: () => void;
@@ -41,6 +42,7 @@ export function SessionOverlay({
   p2pConnected = false,
   permissions,
   remoteFrame,
+  sessionEndedMessage = null,
   onSendControl,
   onTogglePermission,
   onDisconnect,
@@ -61,6 +63,8 @@ export function SessionOverlay({
   const [streamQuality, setStreamQuality] = useState<'ultra' | 'balanced' | 'fast'>('balanced');
   const streamQualityRef = useRef(streamQuality);
   streamQualityRef.current = streamQuality;
+  const [streamEndedReason, setStreamEndedReason] = useState<string | null>(null);
+  const lastStreamActivityRef = useRef<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [startedAtLabel] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -150,6 +154,7 @@ export function SessionOverlay({
       let hasAck = false;
       let lastSentAt = 0;
       let lastRttMs = 60;
+      let lastHeartbeatAt = 0;
 
       const onAck = (ev: Event) => {
         const seq = (ev as CustomEvent<number>).detail;
@@ -257,6 +262,10 @@ export function SessionOverlay({
                 } else {
                   congestedStreak = Math.min(5, congestedStreak + 1);
                 }
+              }
+              if (performance.now() - lastHeartbeatAt > 1500) {
+                lastHeartbeatAt = performance.now();
+                onSendControlRef.current({ kind: 'heartbeat' });
               }
             }
           } catch (err) {
@@ -490,26 +499,70 @@ export function SessionOverlay({
     const onBlur = () => {
       releaseAllModifiers();
     };
+    const onFocus = () => {
+      syncWinHook(true);
+    };
     const onVisibility = () => {
       if (document.hidden) {
         releaseAllModifiers();
+      } else {
+        syncWinHook(true);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
       releaseAllModifiers();
       delete winObj.__onRemoteWinKey;
       syncWinHook(false);
     };
   }, [role, permissions.controlInput]);
+
+  useEffect(() => {
+    if (role !== 'viewer') return;
+    if (remoteFrame) {
+      lastStreamActivityRef.current = Date.now();
+      setStreamEndedReason((prev) =>
+        prev && prev.startsWith('Connection lost') ? null : prev
+      );
+    }
+  }, [role, remoteFrame]);
+
+  useEffect(() => {
+    if (role !== 'viewer') return;
+    const onHeartbeat = () => {
+      lastStreamActivityRef.current = Date.now();
+      setStreamEndedReason((prev) =>
+        prev && prev.startsWith('Connection lost') ? null : prev
+      );
+    };
+    const onStopped = () => {
+      setStreamEndedReason(`${device.name} stopped sharing their screen.`);
+    };
+    window.addEventListener('intekdesk-stream-heartbeat', onHeartbeat);
+    window.addEventListener('intekdesk-stream-stopped', onStopped);
+    const watchdog = window.setInterval(() => {
+      if (lastStreamActivityRef.current > 0 && Date.now() - lastStreamActivityRef.current > 6000) {
+        setStreamEndedReason(
+          (prev) => prev ?? `Connection lost — ${device.name} stopped responding.`
+        );
+      }
+    }, 1000);
+    return () => {
+      window.removeEventListener('intekdesk-stream-heartbeat', onHeartbeat);
+      window.removeEventListener('intekdesk-stream-stopped', onStopped);
+      window.clearInterval(watchdog);
+    };
+  }, [role, device.name]);
 
   useEffect(() => {
     const tauri = (
@@ -799,7 +852,12 @@ export function SessionOverlay({
             </button>
           )}
           <button
-            onClick={onDisconnect}
+            onClick={() => {
+              if (role === 'host') {
+                onSendControlRef.current({ kind: 'stream_stopped' });
+              }
+              onDisconnect();
+            }}
             className="flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-1 font-medium text-rose-300 transition hover:bg-rose-500/35"
           >
             <PhoneOff className="h-3 w-3" /> End
@@ -901,6 +959,7 @@ export function SessionOverlay({
                     </button>
                     <button
                       onClick={() => {
+                        onSendControlRef.current({ kind: 'stream_stopped' });
                         hostStreamRef.current?.getTracks().forEach((t) => t.stop());
                         setHostSharing(false);
                         onDisconnect();
@@ -913,6 +972,24 @@ export function SessionOverlay({
                   </div>
                 </div>
               )}
+            </div>
+          ) : (sessionEndedMessage || streamEndedReason) ? (
+            <div className="flex h-full w-full items-center justify-center p-6">
+              <div className="w-full max-w-md rounded-3xl border border-rose-500/30 bg-gradient-to-b from-[#1E1624] via-[#111524] to-[#0A0F1C] p-7 text-center text-white shadow-[0_24px_60px_-15px_rgba(244,63,94,0.3)]">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 ring-1 ring-rose-400/35">
+                  <PhoneOff className="h-7 w-7 text-rose-400" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Screen Sharing Ended</h3>
+                <p className="mt-2 text-sm text-slate-300">
+                  {sessionEndedMessage || streamEndedReason}
+                </p>
+                <button
+                  onClick={onDisconnect}
+                  className="mt-6 w-full rounded-xl bg-[#0A7AFF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.35)] transition hover:bg-[#1E88FF]"
+                >
+                  Back to Home
+                </button>
+              </div>
             </div>
           ) : remoteFrame ? (
             <canvas

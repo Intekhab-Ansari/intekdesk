@@ -150,6 +150,7 @@ export default function App() {
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null);
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
   const [sessionRole, setSessionRole] = useState<'viewer' | 'host'>('viewer');
+  const [sessionEndedMessage, setSessionEndedMessage] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const { status: updateStatus, manifest: updateManifest, showBanner, checkForUpdates, dismissUpdate } = useUpdateCheck();
 
@@ -178,6 +179,7 @@ export default function App() {
         return next;
       });
       setPairingDevice(null);
+      setSessionEndedMessage(null);
       setSessionRole(role);
       setActiveDevice(dev);
     },
@@ -185,9 +187,12 @@ export default function App() {
   );
 
   const handleRemoteSessionEnd = useCallback((peerId: string) => {
-    setActiveDevice((curr) =>
-      curr && curr.id.replace(/[-\s]/g, '') === peerId.replace(/[-\s]/g, '') ? null : curr
-    );
+    setActiveDevice((curr) => {
+      if (curr && curr.id.replace(/[-\s]/g, '') === peerId.replace(/[-\s]/g, '')) {
+        setSessionEndedMessage(`${curr.name} ended the screen sharing session.`);
+      }
+      return curr;
+    });
   }, []);
 
   const handleIdAssigned = useCallback((assignedId: string) => {
@@ -957,10 +962,12 @@ cargo run -p intekdesk-server --release`}
           p2pConnected={p2pConnected}
           permissions={permissions}
           remoteFrame={remoteFrame}
+          sessionEndedMessage={sessionEndedMessage}
           onSendControl={(payload) => sendRelayControl(activeDevice.id, payload)}
           onTogglePermission={handleTogglePermission}
           onDisconnect={() => {
             sendSessionEnd(activeDevice.id);
+            setSessionEndedMessage(null);
             setActiveDevice(null);
           }}
         />

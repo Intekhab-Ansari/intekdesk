@@ -248,9 +248,15 @@ mod win_key_hook {
     const HWND_TOP: isize = 0;
     const HWND_BOTTOM: isize = 1;
     const SWP_NOSIZE: u32 = 0x0001;
+    const SWP_NOMOVE: u32 = 0x0002;
     const SWP_NOACTIVATE: u32 = 0x0010;
+    const SWP_FRAMECHANGED: u32 = 0x0020;
     const SWP_SHOWWINDOW: u32 = 0x0040;
     const SW_RESTORE: i32 = 9;
+    const GWL_EXSTYLE: i32 = -20;
+    const WS_EX_LAYERED: i32 = 0x0008_0000;
+    const WS_EX_TRANSPARENT: i32 = 0x0000_0020;
+    const LWA_ALPHA: u32 = 0x0000_0002;
 
     #[repr(C)]
     struct KbdLlHookStruct {
@@ -270,14 +276,6 @@ mod win_key_hook {
         time: u32,
         pt_x: i32,
         pt_y: i32,
-    }
-
-    #[repr(C)]
-    struct Rect {
-        left: i32,
-        top: i32,
-        right: i32,
-        bottom: i32,
     }
 
     #[link(name = "user32")]
@@ -301,7 +299,6 @@ mod win_key_hook {
         ) -> i32;
         fn TranslateMessage(lp_msg: *const Msg) -> i32;
         fn DispatchMessageW(lp_msg: *const Msg) -> isize;
-        fn GetWindowRect(hwnd: isize, lp_rect: *mut Rect) -> i32;
         fn SetWindowPos(
             hwnd: isize,
             hwnd_insert_after: isize,
@@ -312,6 +309,14 @@ mod win_key_hook {
             u_flags: u32,
         ) -> i32;
         fn ShowWindow(hwnd: isize, n_cmd_show: i32) -> i32;
+        fn GetWindowLongW(hwnd: isize, n_index: i32) -> i32;
+        fn SetWindowLongW(hwnd: isize, n_index: i32, dw_new_long: i32) -> i32;
+        fn SetLayeredWindowAttributes(
+            hwnd: isize,
+            cr_key: u32,
+            b_alpha: u8,
+            dw_flags: u32,
+        ) -> i32;
     }
 
     #[link(name = "comctl32")]
@@ -340,8 +345,7 @@ mod win_key_hook {
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
     static SHARING_ACTIVE: AtomicBool = AtomicBool::new(false);
     static SOFT_MINIMIZED: AtomicBool = AtomicBool::new(false);
-    static SAVED_X: AtomicI32 = AtomicI32::new(100);
-    static SAVED_Y: AtomicI32 = AtomicI32::new(100);
+    static SAVED_EXSTYLE: AtomicI32 = AtomicI32::new(0);
     static MAIN_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
     static SELF_PID: AtomicU32 = AtomicU32::new(0);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
@@ -353,25 +357,19 @@ mod win_key_hook {
             return;
         }
         if !SOFT_MINIMIZED.swap(true, Ordering::SeqCst) {
-            let mut rect = Rect {
-                left: 100,
-                top: 100,
-                right: 0,
-                bottom: 0,
-            };
-            if GetWindowRect(hwnd, &mut rect) != 0 && rect.left > -10000 && rect.top > -10000 {
-                SAVED_X.store(rect.left, Ordering::Relaxed);
-                SAVED_Y.store(rect.top, Ordering::Relaxed);
-            }
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            SAVED_EXSTYLE.store(ex, Ordering::Relaxed);
+            let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT);
+            let _ = SetLayeredWindowAttributes(hwnd, 0, 1, LWA_ALPHA);
         }
         let _ = SetWindowPos(
             hwnd,
             HWND_BOTTOM,
-            -32000,
-            -32000,
             0,
             0,
-            SWP_NOSIZE | SWP_NOACTIVATE,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         );
     }
 
@@ -380,9 +378,18 @@ mod win_key_hook {
             return;
         }
         if SOFT_MINIMIZED.swap(false, Ordering::SeqCst) {
-            let x = SAVED_X.load(Ordering::Relaxed);
-            let y = SAVED_Y.load(Ordering::Relaxed);
-            let _ = SetWindowPos(hwnd, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+            let _ = SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+            let orig_ex = SAVED_EXSTYLE.load(Ordering::Relaxed);
+            let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, orig_ex);
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOP,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_FRAMECHANGED,
+            );
         }
     }
 
@@ -503,7 +510,10 @@ mod win_key_hook {
         if !HOOK_STARTED.swap(true, Ordering::SeqCst) {
             std::thread::spawn(|| unsafe {
                 let hmod = GetModuleHandleW(std::ptr::null());
-                let hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
+                let mut hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, hmod, 0);
+                if hook == 0 {
+                    hook = SetWindowsHookExW(WH_KEYBOARD_LL, low_level_kb_proc, 0, 0);
+                }
                 if hook == 0 {
                     HOOK_STARTED.store(false, Ordering::SeqCst);
                     return;
