@@ -224,6 +224,7 @@ fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[cfg(windows)]
+#[allow(dead_code)]
 mod win_key_hook {
     use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
     use std::sync::{mpsc, OnceLock};
@@ -465,33 +466,11 @@ mod win_key_hook {
         _dw_ref_data: usize,
     ) -> isize {
         if u_msg == WM_ACTIVATEAPP {
-            IS_FOREGROUND.store(w_param != 0, Ordering::Relaxed);
-        } else if u_msg == WM_SYSCOMMAND {
-            let cmd = w_param & 0xFFF0;
-            if cmd == SC_MINIMIZE && SHARING_ACTIVE.load(Ordering::Relaxed) {
-                diag(format!("[sub] SC_MINIMIZE intercepted hwnd={hwnd}"));
-                soft_minimize(hwnd);
-                return 0;
-            }
-            if cmd == SC_RESTORE && SOFT_MINIMIZED.load(Ordering::Relaxed) {
-                diag(format!("[sub] SC_RESTORE intercepted hwnd={hwnd}"));
-                restore_from_soft_minimize(hwnd);
-                return 0;
-            }
-        } else if u_msg == WM_SIZE
-            && w_param == SIZE_MINIMIZED
-            && SHARING_ACTIVE.load(Ordering::Relaxed)
-        {
-            diag(format!("[sub] WM_SIZE(MINIMIZED) intercepted hwnd={hwnd}"));
-            let _ = ShowWindow(hwnd, SW_RESTORE);
-            soft_minimize(hwnd);
-            return 0;
-        } else if u_msg == WM_ACTIVATE
-            && (w_param & 0xFFFF) != WA_INACTIVE
-            && SOFT_MINIMIZED.load(Ordering::Relaxed)
-        {
-            diag(format!("[sub] WM_ACTIVATE(active) restoring hwnd={hwnd}"));
-            restore_from_soft_minimize(hwnd);
+            let active = w_param != 0;
+            IS_FOREGROUND.store(active, Ordering::Relaxed);
+            diag(format!("[sub] WM_ACTIVATEAPP active={active} hwnd={hwnd}"));
+        } else if u_msg == WM_SIZE && w_param == SIZE_MINIMIZED && SHARING_ACTIVE.load(Ordering::Relaxed) {
+            diag(format!("[sub] Host minimized (WS_MINIMIZE) — Rust background sender taking over"));
         }
         DefSubclassProc(hwnd, u_msg, w_param, l_param)
     }
@@ -619,6 +598,162 @@ mod win_key_hook {
         }
     }
 
+    static BG_WORKER_STARTED: AtomicBool = AtomicBool::new(false);
+    static STREAM_CFG: OnceLock<std::sync::Mutex<Option<(String, String, String)>>> = OnceLock::new();
+
+    fn normalize_ws_url(raw: &str) -> String {
+        let trimmed = raw.trim().trim_end_matches('/');
+        let base = if trimmed.starts_with("wss://") || trimmed.starts_with("ws://") {
+            trimmed.to_string()
+        } else if let Some(rest) = trimmed.strip_prefix("https://") {
+            format!("wss://{rest}")
+        } else if let Some(rest) = trimmed.strip_prefix("http://") {
+            format!("ws://{rest}")
+        } else {
+            format!("wss://{trimmed}")
+        };
+        if base.ends_with("/ws") {
+            base
+        } else {
+            format!("{base}/ws")
+        }
+    }
+
+    fn start_bg_stream_worker() {
+        if BG_WORKER_STARTED.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        std::thread::spawn(|| {
+            let mut ws_opt: Option<tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>> = None;
+            let mut last_ws_url = String::new();
+            let mut last_hb = std::time::Instant::now();
+            let mut last_jpeg = String::new();
+            let mut seq: u64 = 100_000;
+
+            loop {
+                let sharing = SHARING_ACTIVE.load(Ordering::Relaxed);
+                let hwnd = MAIN_HWND.load(Ordering::Relaxed);
+                let iconic = sharing && hwnd != 0 && unsafe { IsIconic(hwnd) != 0 };
+
+                if !iconic {
+                    if let Some(mut ws) = ws_opt.take() {
+                        diag("[bg] Host restored — closing Rust background stream socket".to_string());
+                        let _ = ws.close(None);
+                    }
+                    last_jpeg.clear();
+                    std::thread::sleep(std::time::Duration::from_millis(180));
+                    continue;
+                }
+
+                let cfg = STREAM_CFG
+                    .get()
+                    .and_then(|m| m.lock().ok())
+                    .and_then(|g| g.clone());
+                let Some((relay_url, from_id, to_id)) = cfg else {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    continue;
+                };
+                if relay_url.is_empty() || from_id.is_empty() || to_id.is_empty() {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    continue;
+                }
+
+                let ws_url = normalize_ws_url(&relay_url);
+                if ws_opt.is_none() || last_ws_url != ws_url {
+                    if let Some(mut old) = ws_opt.take() {
+                        let _ = old.close(None);
+                    }
+                    match tungstenite::connect(ws_url.as_str()) {
+                        Ok((ws, _)) => {
+                            diag(format!("[bg] Connected Rust background stream to {ws_url} (to={to_id})"));
+                            last_ws_url = ws_url;
+                            ws_opt = Some(ws);
+                            last_hb = std::time::Instant::now();
+                        }
+                        Err(err) => {
+                            diag(format!("[bg] Connect failed: {err}"));
+                            std::thread::sleep(std::time::Duration::from_millis(1000));
+                            continue;
+                        }
+                    }
+                }
+
+                let started = std::time::Instant::now();
+                let mut sent_ok = true;
+
+                if last_hb.elapsed() >= std::time::Duration::from_millis(1500) {
+                    if let Some(ws) = ws_opt.as_mut() {
+                        let hb = serde_json::json!({
+                            "type": "RelayData",
+                            "from_id": from_id,
+                            "to_id": to_id,
+                            "ciphertext_hex": "{\"kind\":\"heartbeat\"}"
+                        })
+                        .to_string();
+                        if let Err(err) = ws.send(tungstenite::Message::Text(hb)) {
+                            diag(format!("[bg] Heartbeat send failed: {err}"));
+                            sent_ok = false;
+                        } else {
+                            last_hb = std::time::Instant::now();
+                        }
+                    }
+                }
+
+                if sent_ok {
+                    if let Ok(frame) = crate::capture_primary_screen() {
+                        let out = crate::downscale_bgra(&frame, 1280);
+                        let mut jpg = Vec::with_capacity((out.width * out.height / 10) as usize);
+                        let encoder = jpeg_encoder::Encoder::new(&mut jpg, 74);
+                        if encoder
+                            .encode(&out.bgra, out.width as u16, out.height as u16, jpeg_encoder::ColorType::Bgra)
+                            .is_ok()
+                        {
+                            let b64 = crate::encode_base64(&jpg);
+                            if b64 != last_jpeg {
+                                seq += 1;
+                                let inner = serde_json::json!({
+                                    "kind": "frame",
+                                    "seq": seq,
+                                    "w": out.width,
+                                    "h": out.height,
+                                    "jpeg": b64,
+                                })
+                                .to_string();
+                                let outer = serde_json::json!({
+                                    "type": "RelayData",
+                                    "from_id": from_id,
+                                    "to_id": to_id,
+                                    "ciphertext_hex": inner,
+                                })
+                                .to_string();
+                                if let Some(ws) = ws_opt.as_mut() {
+                                    if let Err(err) = ws.send(tungstenite::Message::Text(outer)) {
+                                        diag(format!("[bg] Frame send failed: {err}"));
+                                        sent_ok = false;
+                                    } else {
+                                        last_jpeg = b64;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !sent_ok {
+                    ws_opt = None;
+                    std::thread::sleep(std::time::Duration::from_millis(400));
+                    continue;
+                }
+
+                let elapsed = started.elapsed();
+                let target = std::time::Duration::from_millis(120);
+                if elapsed < target {
+                    std::thread::sleep(target - elapsed);
+                }
+            }
+        });
+    }
+
     pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
         init_logger();
         let app_clone = app.clone();
@@ -626,22 +761,45 @@ mod win_key_hook {
             init_on_main_thread(&app_clone);
         });
         CAPTURE_ENABLED.store(enabled, Ordering::SeqCst);
-        diag(format!("[cmd] set_capture_win_key enabled={enabled}"));
+        let fg = unsafe { GetForegroundWindow() };
+        let mut fg_pid: u32 = 0;
+        if fg != 0 {
+            unsafe {
+                let _ = GetWindowThreadProcessId(fg, &mut fg_pid);
+            }
+        }
+        diag(format!(
+            "[cmd] set_capture_win_key enabled={enabled} fg={fg} fg_pid={fg_pid} self_pid={} target={} is_fg={}",
+            SELF_PID.load(Ordering::Relaxed),
+            MAIN_HWND.load(Ordering::Relaxed),
+            IS_FOREGROUND.load(Ordering::Relaxed),
+        ));
     }
 
-    pub fn set_sharing_active(app: &tauri::AppHandle, active: bool) {
+    pub fn set_sharing_active(
+        app: &tauri::AppHandle,
+        active: bool,
+        relay_url: Option<String>,
+        from_id: Option<String>,
+        to_id: Option<String>,
+    ) {
         init_logger();
+        let lock = STREAM_CFG.get_or_init(|| std::sync::Mutex::new(None));
+        if let Ok(mut g) = lock.lock() {
+            if active {
+                if let (Some(r), Some(f), Some(t)) = (relay_url, from_id, to_id) {
+                    *g = Some((r, f, t));
+                }
+            } else {
+                *g = None;
+            }
+        }
         SHARING_ACTIVE.store(active, Ordering::SeqCst);
+        start_bg_stream_worker();
         diag(format!("[cmd] set_sharing_active active={active}"));
         let app_clone = app.clone();
         let _ = app.run_on_main_thread(move || {
             init_on_main_thread(&app_clone);
-            if !active && SOFT_MINIMIZED.load(Ordering::Relaxed) {
-                let h = MAIN_HWND.load(Ordering::Relaxed);
-                unsafe {
-                    restore_from_soft_minimize(h);
-                }
-            }
         });
     }
 }
@@ -655,11 +813,17 @@ fn set_capture_win_key(app: tauri::AppHandle, enabled: bool) {
 }
 
 #[tauri::command]
-fn set_sharing_active(app: tauri::AppHandle, active: bool) {
+fn set_sharing_active(
+    app: tauri::AppHandle,
+    active: bool,
+    relay_url: Option<String>,
+    from_id: Option<String>,
+    to_id: Option<String>,
+) {
     #[cfg(windows)]
-    win_key_hook::set_sharing_active(&app, active);
+    win_key_hook::set_sharing_active(&app, active, relay_url, from_id, to_id);
     #[cfg(not(windows))]
-    let _ = (app, active);
+    let _ = (app, active, relay_url, from_id, to_id);
 }
 
 #[tauri::command]

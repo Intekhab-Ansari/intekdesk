@@ -1066,6 +1066,8 @@ cargo run -p intekdesk-server --release`}
           device={activeDevice}
           role={sessionRole}
           p2pConnected={p2pConnected}
+          relayUrl={relayUrl}
+          myDeviceId={myDeviceId}
           permissions={permissions}
           remoteFrame={remoteFrame}
           sessionEndedMessage={sessionEndedMessage}

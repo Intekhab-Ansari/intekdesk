@@ -28,6 +28,8 @@ interface SessionOverlayProps {
   device: Device;
   role?: 'viewer' | 'host';
   p2pConnected?: boolean;
+  relayUrl?: string;
+  myDeviceId?: string;
   permissions: SessionPermissions;
   remoteFrame: RemoteFrame | null;
   sessionEndedMessage?: string | null;
@@ -40,6 +42,8 @@ export function SessionOverlay({
   device,
   role = 'viewer',
   p2pConnected = false,
+  relayUrl = '',
+  myDeviceId = '',
   permissions,
   remoteFrame,
   sessionEndedMessage = null,
@@ -608,13 +612,18 @@ export function SessionOverlay({
       }
     ).__TAURI_INTERNALS__;
     const active = role === 'host' && hostSharing;
-    void tauri?.invoke?.('set_sharing_active', { active }).catch(() => {});
+    void tauri?.invoke?.('set_sharing_active', {
+      active,
+      relayUrl: relayUrl || null,
+      fromId: myDeviceId || null,
+      toId: device.id || null,
+    }).catch(() => {});
     return () => {
       if (active) {
         void tauri?.invoke?.('set_sharing_active', { active: false }).catch(() => {});
       }
     };
-  }, [role, hostSharing]);
+  }, [role, hostSharing, relayUrl, myDeviceId, device.id]);
 
   const toggleFullscreen = async () => {
     try {
