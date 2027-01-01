@@ -154,7 +154,11 @@ export function SessionOverlay({
       let hasAck = false;
       let lastSentAt = 0;
       let lastRttMs = 60;
-      let lastHeartbeatAt = 0;
+      const heartbeatTimer = window.setInterval(() => {
+        if (!stopped) {
+          onSendControlRef.current({ kind: 'heartbeat' });
+        }
+      }, 1500);
 
       const onAck = (ev: Event) => {
         const seq = (ev as CustomEvent<number>).detail;
@@ -263,10 +267,6 @@ export function SessionOverlay({
                   congestedStreak = Math.min(5, congestedStreak + 1);
                 }
               }
-              if (performance.now() - lastHeartbeatAt > 1500) {
-                lastHeartbeatAt = performance.now();
-                onSendControlRef.current({ kind: 'heartbeat' });
-              }
             }
           } catch (err) {
             if (!stopped) {
@@ -285,6 +285,7 @@ export function SessionOverlay({
       void loop();
       return () => {
         stopped = true;
+        window.clearInterval(heartbeatTimer);
         window.removeEventListener('intekdesk-frame-ack', onAck);
         pendingTicks.forEach((r) => r());
         pendingTicks.clear();
@@ -586,7 +587,7 @@ export function SessionOverlay({
     window.addEventListener('intekdesk-stream-heartbeat', onHeartbeat);
     window.addEventListener('intekdesk-stream-stopped', onStopped);
     const watchdog = window.setInterval(() => {
-      if (lastStreamActivityRef.current > 0 && Date.now() - lastStreamActivityRef.current > 6000) {
+      if (lastStreamActivityRef.current > 0 && Date.now() - lastStreamActivityRef.current > 12000) {
         setStreamEndedReason(
           (prev) => prev ?? `Connection lost — ${device.name} stopped responding.`
         );

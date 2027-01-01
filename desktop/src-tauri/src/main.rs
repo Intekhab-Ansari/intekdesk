@@ -379,10 +379,10 @@ mod win_key_hook {
         let _ = SetWindowPos(
             hwnd,
             HWND_BOTTOM,
-            sw - 2,
-            sh - 2,
-            2,
-            2,
+            sw - 280,
+            sh - 120,
+            260,
+            64,
             SWP_NOACTIVATE,
         );
     }
