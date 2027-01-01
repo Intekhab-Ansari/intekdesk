@@ -1793,22 +1793,69 @@ private fun isNewerVersion(latest: String, current: String): Boolean {
 }
 
 private suspend fun fetchLatestVersion(): Pair<String, String>? = withContext(Dispatchers.IO) {
+    var publishedLatest: Pair<String, String>? = null
     try {
-        val conn = (URL("https://intekdesk.vercel.app/version.json").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 3000
-            readTimeout = 3000
+        val relConn = (URL("https://api.github.com/repos/Intekhab-Ansari/intekdesk/releases/latest").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 4000
+            readTimeout = 4000
+            setRequestProperty("Accept", "application/vnd.github+json")
         }
-        if (conn.responseCode == 200) {
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val version = json.optString("version", "")
-            val url = json.optJSONObject("platforms")?.optString("android")
-                ?: json.optString("downloadUrl", "https://intekdesk.vercel.app/#downloads")
-            if (version.isNotEmpty()) version to url else null
-        } else null
+        if (relConn.responseCode == 200) {
+            val body = relConn.inputStream.bufferedReader().use { it.readText() }
+            val rel = JSONObject(body)
+            val draft = rel.optBoolean("draft", false)
+            val ver = rel.optString("tag_name", "").removePrefix("v").removePrefix("V").trim()
+            val assets = rel.optJSONArray("assets")
+            var apkUrl = ""
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    val name = a.optString("name", "")
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        apkUrl = a.optString("browser_download_url", "")
+                        break
+                    }
+                }
+            }
+            if (!draft && ver.isNotEmpty() && apkUrl.isNotEmpty()) {
+                publishedLatest = ver to apkUrl
+            }
+        }
     } catch (_: Exception) {
-        null
+        // ignore GitHub API failure
     }
+
+    var best: Pair<String, String>? = publishedLatest
+    val manifestUrls = listOf(
+        "https://raw.githubusercontent.com/Intekhab-Ansari/intekdesk/main/website/public/version.json?t=${System.currentTimeMillis()}",
+        "https://intekdesk.vercel.app/version.json?t=${System.currentTimeMillis()}"
+    )
+    for (mUrl in manifestUrls) {
+        try {
+            val conn = (URL(mUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3500
+                readTimeout = 3500
+            }
+            if (conn.responseCode == 200) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val version = json.optString("version", "").trim()
+                val url = json.optJSONObject("platforms")?.optString("android")
+                    ?: json.optString("downloadUrl", "")
+                if (version.isNotEmpty() && url.isNotEmpty()) {
+                    if (publishedLatest != null && isNewerVersion(version, publishedLatest.first)) {
+                        continue
+                    }
+                    if (best == null || isNewerVersion(version, best.first)) {
+                        best = version to url
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // ignore individual manifest failure
+        }
+    }
+    best
 }
 
 private suspend fun testRelayConnection(
