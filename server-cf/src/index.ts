@@ -163,6 +163,11 @@ export class RelayHub extends DurableObject<Env> {
       return;
     }
 
+    if (type === 'Ping') {
+      this.safeSend(ws, { type: 'Pong' });
+      return;
+    }
+
     if (type === 'Heartbeat') {
       this.safeSend(ws, {
         type: 'HeartbeatAck',

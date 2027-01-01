@@ -252,7 +252,7 @@ fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
 #[cfg(windows)]
 #[allow(dead_code)]
 mod win_key_hook {
-    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
     use std::sync::{mpsc, OnceLock};
     use tauri::Manager;
 
@@ -389,6 +389,11 @@ mod win_key_hook {
     static SELF_PID: AtomicU32 = AtomicU32::new(0);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
     static SUBCLASS_STARTED: AtomicBool = AtomicBool::new(false);
+    static HOOK_CALL_COUNT: AtomicU64 = AtomicU64::new(0);
+    static LAST_KEY_VK: AtomicU32 = AtomicU32::new(0);
+    static LAST_KEY_SC: AtomicU32 = AtomicU32::new(0);
+    static LAST_KEY_WP: AtomicU32 = AtomicU32::new(0);
+    static LAST_KEY_MS: AtomicU64 = AtomicU64::new(0);
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
     static LOG_TX: OnceLock<mpsc::Sender<String>> = OnceLock::new();
 
@@ -539,9 +544,20 @@ mod win_key_hook {
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(25));
                     let fg = unsafe { GetForegroundWindow() };
+                    if fg == hwnd {
+                        IS_FOREGROUND.store(true, Ordering::Relaxed);
+                        return;
+                    }
+                    let now_ms = unsafe { GetTickCount64() };
+                    let last_ms = LAST_KEY_MS.load(Ordering::Relaxed);
+                    let age = now_ms.saturating_sub(last_ms);
                     diag(format!(
-                        "[sub] WM_ACTIVATEAPP active=false hwnd={hwnd} new_fg=({})",
-                        describe_window(fg)
+                        "[sub] WM_ACTIVATEAPP active=false hwnd={hwnd} new_fg=({}) hook_calls={} last_vk=0x{:X} last_sc=0x{:X} last_wp=0x{:X} last_age_ms={age}",
+                        describe_window(fg),
+                        HOOK_CALL_COUNT.load(Ordering::Relaxed),
+                        LAST_KEY_VK.load(Ordering::Relaxed),
+                        LAST_KEY_SC.load(Ordering::Relaxed),
+                        LAST_KEY_WP.load(Ordering::Relaxed),
                     ));
                 });
             } else {
@@ -564,6 +580,11 @@ mod win_key_hook {
             return CallNextHookEx(0, code, w_param, l_param);
         }
         let kb = &*(l_param as *const KbdLlHookStruct);
+        HOOK_CALL_COUNT.fetch_add(1, Ordering::Relaxed);
+        LAST_KEY_VK.store(kb.vk_code, Ordering::Relaxed);
+        LAST_KEY_SC.store(kb.scan_code, Ordering::Relaxed);
+        LAST_KEY_WP.store(w_param as u32, Ordering::Relaxed);
+        LAST_KEY_MS.store(GetTickCount64(), Ordering::Relaxed);
         let is_win = kb.vk_code == 0x5B || kb.vk_code == 0x5C;
         let is_sys_nav = matches!(
             kb.vk_code,
@@ -805,9 +826,9 @@ mod win_key_hook {
                 if sent_ok {
                     match crate::capture_primary_screen() {
                         Ok(frame) => {
-                            let out = crate::downscale_bgra(&frame, 1440);
+                            let out = crate::downscale_bgra(&frame, 1280);
                             let mut jpg = Vec::with_capacity((out.width * out.height / 10) as usize);
-                            let encoder = jpeg_encoder::Encoder::new(&mut jpg, 78);
+                            let encoder = jpeg_encoder::Encoder::new(&mut jpg, 68);
                             match encoder.encode(
                                 &out.bgra,
                                 out.width as u16,
@@ -869,7 +890,7 @@ mod win_key_hook {
                 }
 
                 let elapsed = started.elapsed();
-                let target = std::time::Duration::from_millis(120);
+                let target = std::time::Duration::from_millis(220);
                 if elapsed < target {
                     std::thread::sleep(target - elapsed);
                 }
@@ -892,10 +913,11 @@ mod win_key_hook {
             }
         }
         diag(format!(
-            "[cmd] set_capture_win_key enabled={enabled} fg={fg} fg_pid={fg_pid} self_pid={} target={} is_fg={}",
+            "[cmd] set_capture_win_key enabled={enabled} fg={fg} fg_pid={fg_pid} self_pid={} target={} is_fg={} hook_calls={}",
             SELF_PID.load(Ordering::Relaxed),
             MAIN_HWND.load(Ordering::Relaxed),
             IS_FOREGROUND.load(Ordering::Relaxed),
+            HOOK_CALL_COUNT.load(Ordering::Relaxed),
         ));
     }
 

@@ -82,6 +82,8 @@ export function SessionOverlay({
   const hostStreamRef = useRef<MediaStream | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number; nx: number; ny: number } | null>(null);
+  const activeButtonsRef = useRef<Set<number>>(new Set());
+  const lastPointerNormRef = useRef<{ nx: number; ny: number }>({ nx: 0.5, ny: 0.5 });
   const lastMoveSentRef = useRef<number>(0);
   const onSendControlRef = useRef(onSendControl);
   onSendControlRef.current = onSendControl;
@@ -510,8 +512,18 @@ export function SessionOverlay({
       pressedKeys.delete(e.keyCode);
       onSendControlRef.current({ kind: 'key_up', keycode: e.keyCode });
     };
+    const releaseAllButtons = () => {
+      if (activeButtonsRef.current.size === 0) return;
+      const pt = lastPointerNormRef.current;
+      activeButtonsRef.current.forEach((button) => {
+        onSendControlRef.current({ kind: 'mouse_up', button, nx: pt.nx, ny: pt.ny });
+      });
+      activeButtonsRef.current.clear();
+      pointerStartRef.current = null;
+    };
     const onBlur = () => {
       releaseAllModifiers();
+      releaseAllButtons();
     };
     const onFocus = () => {
       syncWinHook(true);
@@ -519,6 +531,7 @@ export function SessionOverlay({
     const onVisibility = () => {
       if (document.hidden) {
         releaseAllModifiers();
+        releaseAllButtons();
       } else {
         syncWinHook(true);
       }
@@ -561,7 +574,11 @@ export function SessionOverlay({
   useEffect(() => {
     if (role !== 'viewer') return;
     if (remoteFrame) {
-      lastStreamActivityRef.current = Date.now();
+      const now = Date.now();
+      if (lastStreamActivityRef.current > 0 && now - lastStreamActivityRef.current > 2000) {
+        logDiag('viewer', `frame gap ${now - lastStreamActivityRef.current}ms`);
+      }
+      lastStreamActivityRef.current = now;
       setStreamEndedReason((prev) =>
         prev && prev.startsWith('Connection lost') ? null : prev
       );
@@ -1064,6 +1081,7 @@ export function SessionOverlay({
                 lastMoveSentRef.current = now;
                 const pt = getNormalizedPoint(e.clientX, e.clientY);
                 if (pt) {
+                  lastPointerNormRef.current = pt;
                   onSendControlRef.current({ kind: 'mouse_move', nx: pt.nx, ny: pt.ny });
                 }
               }}
@@ -1079,11 +1097,17 @@ export function SessionOverlay({
                   }
                 ).__TAURI_INTERNALS__;
                 void tauri?.invoke?.('set_capture_win_key', { enabled: true }).catch(() => {});
-                e.currentTarget.setPointerCapture(e.pointerId);
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
                 const pt = getNormalizedPoint(e.clientX, e.clientY);
                 if (pt) {
+                  lastPointerNormRef.current = pt;
                   pointerStartRef.current = { x: e.clientX, y: e.clientY, nx: pt.nx, ny: pt.ny };
                   const button = e.button === 2 ? 1 : e.button === 1 ? 2 : 0;
+                  activeButtonsRef.current.add(button);
                   onSendControlRef.current({ kind: 'mouse_down', button, nx: pt.nx, ny: pt.ny });
                 }
               }}
@@ -1091,10 +1115,28 @@ export function SessionOverlay({
                 e.preventDefault();
                 if (!permissions.controlInput) return;
                 pointerStartRef.current = null;
-                const pt = getNormalizedPoint(e.clientX, e.clientY);
-                if (!pt) return;
+                const pt = getNormalizedPoint(e.clientX, e.clientY) ?? lastPointerNormRef.current;
                 const button = e.button === 2 ? 1 : e.button === 1 ? 2 : 0;
+                activeButtonsRef.current.delete(button);
                 onSendControlRef.current({ kind: 'mouse_up', button, nx: pt.nx, ny: pt.ny });
+              }}
+              onPointerCancel={() => {
+                if (activeButtonsRef.current.size === 0) return;
+                const pt = lastPointerNormRef.current;
+                activeButtonsRef.current.forEach((button) => {
+                  onSendControlRef.current({ kind: 'mouse_up', button, nx: pt.nx, ny: pt.ny });
+                });
+                activeButtonsRef.current.clear();
+                pointerStartRef.current = null;
+              }}
+              onLostPointerCapture={() => {
+                if (activeButtonsRef.current.size === 0) return;
+                const pt = lastPointerNormRef.current;
+                activeButtonsRef.current.forEach((button) => {
+                  onSendControlRef.current({ kind: 'mouse_up', button, nx: pt.nx, ny: pt.ny });
+                });
+                activeButtonsRef.current.clear();
+                pointerStartRef.current = null;
               }}
               onWheel={(e) => {
                 if (!permissions.controlInput) return;
