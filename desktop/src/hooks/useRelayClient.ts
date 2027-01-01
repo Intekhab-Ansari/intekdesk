@@ -457,6 +457,7 @@ export function useRelayClient(
             } else if (msg.type === 'IdConflict' && typeof msg.assigned_id === 'string') {
               onIdAssignedRef.current?.(msg.assigned_id);
             } else if (msg.type === 'SessionEnd') {
+              window.dispatchEvent(new CustomEvent('intekdesk-stream-stopped'));
               closeP2pRef.current();
               setRemoteFrame(null);
               onRemoteEndRef.current(String(msg.from_id || ''));
@@ -567,6 +568,22 @@ export function useRelayClient(
 
   const sendSessionEnd = useCallback(
     (peerId: string) => {
+      const p2p = p2pRef.current;
+      const normPeer = peerId.replace(/[-\s]/g, '');
+      const stopJson = JSON.stringify({ kind: 'stream_stopped' });
+      if (p2p && p2p.peerId === normPeer && p2p.controlDc?.readyState === 'open') {
+        try {
+          p2p.controlDc.send(stopJson);
+        } catch {
+          // ignore
+        }
+      }
+      sendJson({
+        type: 'RelayData',
+        from_id: myDeviceId,
+        to_id: peerId,
+        ciphertext_hex: stopJson,
+      });
       closeP2p();
       setRemoteFrame(null);
       sendJson({

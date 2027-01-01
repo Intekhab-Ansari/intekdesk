@@ -421,11 +421,12 @@ export function SessionOverlay({
   }, []);
 
   useEffect(() => {
+    if (sessionEndedMessage || streamEndedReason) return;
     const timer = window.setInterval(() => {
       setElapsedSeconds((s) => s + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [sessionEndedMessage, streamEndedReason]);
 
   const formatDuration = (totalSec: number) => {
     const hrs = Math.floor(totalSec / 3600);
@@ -560,35 +561,28 @@ export function SessionOverlay({
   }, [role, remoteFrame]);
 
   useEffect(() => {
-    const ua = navigator.userAgent.toLowerCase();
-    const platform = ua.includes('mac')
-      ? 'macos'
-      : ua.includes('linux')
-      ? 'linux'
-      : ua.includes('android')
-      ? 'android'
-      : 'windows';
-    const name = localStorage.getItem('intekdesk_my_name')?.trim() || '';
-    onSendControlRef.current({ kind: 'device_info', platform, name });
-    const t = window.setTimeout(() => {
-      onSendControlRef.current({ kind: 'device_info', platform, name });
-    }, 1200);
-    return () => window.clearTimeout(t);
-  }, [device.id]);
-
-  useEffect(() => {
-    if (role !== 'viewer') return;
+    const onStopped = () => {
+      if (role === 'host') {
+        hostStreamRef.current?.getTracks().forEach((t) => t.stop());
+        setHostSharing(false);
+        setStreamEndedReason(`${device.name} ended the viewing session.`);
+      } else {
+        setStreamEndedReason(`${device.name} stopped sharing their screen.`);
+      }
+    };
+    window.addEventListener('intekdesk-stream-stopped', onStopped);
+    if (role !== 'viewer') {
+      return () => {
+        window.removeEventListener('intekdesk-stream-stopped', onStopped);
+      };
+    }
     const onHeartbeat = () => {
       lastStreamActivityRef.current = Date.now();
       setStreamEndedReason((prev) =>
         prev && prev.startsWith('Connection lost') ? null : prev
       );
     };
-    const onStopped = () => {
-      setStreamEndedReason(`${device.name} stopped sharing their screen.`);
-    };
     window.addEventListener('intekdesk-stream-heartbeat', onHeartbeat);
-    window.addEventListener('intekdesk-stream-stopped', onStopped);
     const watchdog = window.setInterval(() => {
       if (lastStreamActivityRef.current > 0 && Date.now() - lastStreamActivityRef.current > 12000) {
         setStreamEndedReason(
@@ -602,6 +596,13 @@ export function SessionOverlay({
       window.clearInterval(watchdog);
     };
   }, [role, device.name]);
+
+  useEffect(() => {
+    if (role === 'host' && sessionEndedMessage) {
+      hostStreamRef.current?.getTracks().forEach((t) => t.stop());
+      setHostSharing(false);
+    }
+  }, [role, sessionEndedMessage]);
 
   useEffect(() => {
     const tauri = (
@@ -897,8 +898,10 @@ export function SessionOverlay({
           )}
           <button
             onClick={() => {
+              onSendControlRef.current({ kind: 'stream_stopped' });
               if (role === 'host') {
-                onSendControlRef.current({ kind: 'stream_stopped' });
+                hostStreamRef.current?.getTracks().forEach((t) => t.stop());
+                setHostSharing(false);
               }
               onDisconnect();
             }}
@@ -917,7 +920,25 @@ export function SessionOverlay({
             isFullscreen ? '' : 'rounded-xl border border-white/10 shadow-2xl'
           } ${permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''}`}
         >
-          {role === 'host' ? (
+          {(sessionEndedMessage || streamEndedReason) ? (
+            <div className="flex h-full w-full items-center justify-center p-6">
+              <div className="w-full max-w-md rounded-3xl border border-rose-500/30 bg-gradient-to-b from-[#1E1624] via-[#111524] to-[#0A0F1C] p-7 text-center text-white shadow-[0_24px_60px_-15px_rgba(244,63,94,0.3)]">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 ring-1 ring-rose-400/35">
+                  <PhoneOff className="h-7 w-7 text-rose-400" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Screen Sharing Ended</h3>
+                <p className="mt-2 text-sm text-slate-300">
+                  {sessionEndedMessage || streamEndedReason}
+                </p>
+                <button
+                  onClick={onDisconnect}
+                  className="mt-6 w-full rounded-xl bg-[#0A7AFF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.35)] transition hover:bg-[#1E88FF]"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </div>
+          ) : role === 'host' ? (
             <div className="relative flex flex-col items-center justify-center p-6 text-center">
               <video
                 ref={hostVideoRef}
@@ -1016,24 +1037,6 @@ export function SessionOverlay({
                   </div>
                 </div>
               )}
-            </div>
-          ) : (sessionEndedMessage || streamEndedReason) ? (
-            <div className="flex h-full w-full items-center justify-center p-6">
-              <div className="w-full max-w-md rounded-3xl border border-rose-500/30 bg-gradient-to-b from-[#1E1624] via-[#111524] to-[#0A0F1C] p-7 text-center text-white shadow-[0_24px_60px_-15px_rgba(244,63,94,0.3)]">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 ring-1 ring-rose-400/35">
-                  <PhoneOff className="h-7 w-7 text-rose-400" />
-                </div>
-                <h3 className="text-lg font-bold text-white">Screen Sharing Ended</h3>
-                <p className="mt-2 text-sm text-slate-300">
-                  {sessionEndedMessage || streamEndedReason}
-                </p>
-                <button
-                  onClick={onDisconnect}
-                  className="mt-6 w-full rounded-xl bg-[#0A7AFF] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(10,122,255,0.35)] transition hover:bg-[#1E88FF]"
-                >
-                  Back to Home
-                </button>
-              </div>
             </div>
           ) : remoteFrame ? (
             <canvas
