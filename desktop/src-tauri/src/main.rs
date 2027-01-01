@@ -632,19 +632,23 @@ mod win_key_hook {
             let mut last_hb = std::time::Instant::now();
             let mut last_jpeg = String::new();
             let mut seq: u64 = 100_000;
+            let mut bg_sent_count: u64 = 0;
 
             loop {
                 let sharing = SHARING_ACTIVE.load(Ordering::Relaxed);
                 let hwnd = MAIN_HWND.load(Ordering::Relaxed);
-                let iconic = sharing && hwnd != 0 && unsafe { IsIconic(hwnd) != 0 };
+                let iconic = hwnd != 0 && unsafe { IsIconic(hwnd) != 0 };
+                let is_fg = IS_FOREGROUND.load(Ordering::Relaxed);
+                let bg_needed = sharing && (iconic || !is_fg);
 
-                if !iconic {
+                if !bg_needed {
                     if let Some(mut ws) = ws_opt.take() {
-                        diag("[bg] Host restored — closing Rust background stream socket".to_string());
+                        diag(format!("[bg] Host foreground — closing Rust background stream socket (sent={bg_sent_count})"));
                         let _ = ws.close(None);
                     }
                     last_jpeg.clear();
-                    std::thread::sleep(std::time::Duration::from_millis(180));
+                    bg_sent_count = 0;
+                    std::thread::sleep(std::time::Duration::from_millis(160));
                     continue;
                 }
 
@@ -668,7 +672,14 @@ mod win_key_hook {
                     }
                     match tungstenite::connect(ws_url.as_str()) {
                         Ok((ws, _)) => {
-                            diag(format!("[bg] Connected Rust background stream to {ws_url} (to={to_id})"));
+                            let _ = match ws.get_ref() {
+                                tungstenite::stream::MaybeTlsStream::Plain(s) => s.set_nodelay(true),
+                                tungstenite::stream::MaybeTlsStream::NativeTls(s) => {
+                                    s.get_ref().set_nodelay(true)
+                                }
+                                _ => Ok(()),
+                            };
+                            diag(format!("[bg] Connected Rust background stream to {ws_url} (to={to_id}, iconic={iconic}, is_fg={is_fg})"));
                             last_ws_url = ws_url;
                             ws_opt = Some(ws);
                             last_hb = std::time::Instant::now();
@@ -703,41 +714,61 @@ mod win_key_hook {
                 }
 
                 if sent_ok {
-                    if let Ok(frame) = crate::capture_primary_screen() {
-                        let out = crate::downscale_bgra(&frame, 1280);
-                        let mut jpg = Vec::with_capacity((out.width * out.height / 10) as usize);
-                        let encoder = jpeg_encoder::Encoder::new(&mut jpg, 74);
-                        if encoder
-                            .encode(&out.bgra, out.width as u16, out.height as u16, jpeg_encoder::ColorType::Bgra)
-                            .is_ok()
-                        {
-                            let b64 = crate::encode_base64(&jpg);
-                            if b64 != last_jpeg {
-                                seq += 1;
-                                let inner = serde_json::json!({
-                                    "kind": "frame",
-                                    "seq": seq,
-                                    "w": out.width,
-                                    "h": out.height,
-                                    "jpeg": b64,
-                                })
-                                .to_string();
-                                let outer = serde_json::json!({
-                                    "type": "RelayData",
-                                    "from_id": from_id,
-                                    "to_id": to_id,
-                                    "ciphertext_hex": inner,
-                                })
-                                .to_string();
-                                if let Some(ws) = ws_opt.as_mut() {
-                                    if let Err(err) = ws.send(tungstenite::Message::Text(outer)) {
-                                        diag(format!("[bg] Frame send failed: {err}"));
-                                        sent_ok = false;
-                                    } else {
-                                        last_jpeg = b64;
+                    match crate::capture_primary_screen() {
+                        Ok(frame) => {
+                            let out = crate::downscale_bgra(&frame, 1440);
+                            let mut jpg = Vec::with_capacity((out.width * out.height / 10) as usize);
+                            let encoder = jpeg_encoder::Encoder::new(&mut jpg, 78);
+                            match encoder.encode(
+                                &out.bgra,
+                                out.width as u16,
+                                out.height as u16,
+                                jpeg_encoder::ColorType::Bgra,
+                            ) {
+                                Ok(()) => {
+                                    let b64 = crate::encode_base64(&jpg);
+                                    if b64 != last_jpeg {
+                                        seq += 1;
+                                        let kb = (b64.len() / 1024).max(1);
+                                        let inner = serde_json::json!({
+                                            "kind": "frame",
+                                            "seq": seq,
+                                            "w": out.width,
+                                            "h": out.height,
+                                            "jpeg": b64,
+                                        })
+                                        .to_string();
+                                        let outer = serde_json::json!({
+                                            "type": "RelayData",
+                                            "from_id": from_id,
+                                            "to_id": to_id,
+                                            "ciphertext_hex": inner,
+                                        })
+                                        .to_string();
+                                        if let Some(ws) = ws_opt.as_mut() {
+                                            if let Err(err) = ws.send(tungstenite::Message::Text(outer)) {
+                                                diag(format!("[bg] Frame send failed: {err}"));
+                                                sent_ok = false;
+                                            } else {
+                                                last_jpeg = b64;
+                                                bg_sent_count += 1;
+                                                if bg_sent_count == 1 || bg_sent_count % 10 == 0 {
+                                                    diag(format!(
+                                                        "[bg] sent frame #{bg_sent_count} seq={seq} {}x{} {kb}KB iconic={iconic} is_fg={is_fg}",
+                                                        out.width, out.height
+                                                    ));
+                                                }
+                                            }
+                                        }
                                     }
                                 }
+                                Err(err) => {
+                                    diag(format!("[bg] JPEG encode error: {err}"));
+                                }
                             }
+                        }
+                        Err(err) => {
+                            diag(format!("[bg] capture_primary_screen error: {err}"));
                         }
                     }
                 }

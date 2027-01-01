@@ -219,6 +219,10 @@ export function SessionOverlay({
 
       const loop = async () => {
         while (!stopped) {
+          if (document.hidden) {
+            await sleepUnthrottled(250);
+            continue;
+          }
           const inFlight = nextSeq - 1 - lastAckedSeq;
           const waitForAckTimedOut = performance.now() - lastSentAt > 600;
           const maxInFlight = hasAck && nextSeq > 3 ? 2 : 1;
