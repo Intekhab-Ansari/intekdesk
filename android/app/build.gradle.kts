@@ -12,8 +12,8 @@ android {
         applicationId = "com.intekct.intekdesk"
         minSdk = 26
         targetSdk = 35
-        versionCode = 84
-        versionName = "0.2.84"
+        versionCode = 85
+        versionName = "0.2.85"
     }
 
     signingConfigs {

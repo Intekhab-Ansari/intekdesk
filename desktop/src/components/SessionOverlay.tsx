@@ -499,7 +499,6 @@ export function SessionOverlay({
     };
     const onBlur = () => {
       releaseAllModifiers();
-      syncWinHook(false);
     };
     const onFocus = () => {
       syncWinHook(true);
@@ -1047,6 +1046,14 @@ export function SessionOverlay({
                 e.preventDefault();
                 e.currentTarget.focus();
                 if (!permissions.controlInput) return;
+                const tauri = (
+                  window as unknown as {
+                    __TAURI_INTERNALS__?: {
+                      invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+                    };
+                  }
+                ).__TAURI_INTERNALS__;
+                void tauri?.invoke?.('set_capture_win_key', { enabled: true }).catch(() => {});
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const pt = getNormalizedPoint(e.clientX, e.clientY);
                 if (pt) {
