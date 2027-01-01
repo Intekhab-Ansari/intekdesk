@@ -1,16 +1,16 @@
 {
-  "version": "0.2.77",
+  "version": "0.2.78",
   "releaseDate": "2027-01-01",
   "critical": true,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.77",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.78",
   "notes": [
-    "IntekDesk v0.2.77 — Fixes PC-to-Mobile touch, swipe, scroll, Home, and Back control, and refreshes update checks on app resume."
+    "IntekDesk v0.2.78 — Fixes Kotlin compile error from duplicate ON_RESUME block and includes PC-to-Mobile touch/swipe/scroll/Home/Back control."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.77/IntekDesk_0.2.77_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.77",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.77/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.77/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.77"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.78/IntekDesk_0.2.78_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.78",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.78/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.78/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.78"
   }
 }
