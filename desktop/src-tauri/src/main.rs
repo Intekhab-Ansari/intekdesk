@@ -109,7 +109,7 @@ fn log_line(msg: String) {
 }
 
 #[tauri::command]
-fn inject_remote_input(
+async fn inject_remote_input(
     kind: String,
     nx: Option<f32>,
     ny: Option<f32>,
@@ -118,40 +118,48 @@ fn inject_remote_input(
     dy: Option<f32>,
     keycode: Option<u32>,
 ) -> Result<(), String> {
-    let x = nx.unwrap_or(0.5);
-    let y = ny.unwrap_or(0.5);
-    let btn = button.unwrap_or(0);
-    let res = match kind.as_str() {
-        "mouse_move" => inject_input(&InputEvent::PointerMove { x, y }).map_err(|e| e.to_string()),
-        "mouse_down" => inject_input(&InputEvent::PointerDown { button: btn, x, y }).map_err(|e| e.to_string()),
-        "mouse_up" => inject_input(&InputEvent::PointerUp { button: btn, x, y }).map_err(|e| e.to_string()),
-        "tap" => {
-            inject_input(&InputEvent::PointerDown { button: 0, x, y }).map_err(|e| e.to_string())?;
-            inject_input(&InputEvent::PointerUp { button: 0, x, y }).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let x = nx.unwrap_or(0.5);
+        let y = ny.unwrap_or(0.5);
+        let btn = button.unwrap_or(0);
+        let started = std::time::Instant::now();
+        let res = match kind.as_str() {
+            "mouse_move" => inject_input(&InputEvent::PointerMove { x, y }).map_err(|e| e.to_string()),
+            "mouse_down" => inject_input(&InputEvent::PointerDown { button: btn, x, y }).map_err(|e| e.to_string()),
+            "mouse_up" => inject_input(&InputEvent::PointerUp { button: btn, x, y }).map_err(|e| e.to_string()),
+            "tap" => {
+                inject_input(&InputEvent::PointerDown { button: 0, x, y }).map_err(|e| e.to_string())?;
+                inject_input(&InputEvent::PointerUp { button: 0, x, y }).map_err(|e| e.to_string())
+            }
+            "wheel" => inject_input(&InputEvent::Scroll {
+                dx: dx.unwrap_or(0.0),
+                dy: dy.unwrap_or(0.0),
+            })
+            .map_err(|e| e.to_string()),
+            "key_down" => inject_input(&InputEvent::KeyDown {
+                keycode: keycode.unwrap_or(0),
+                modifiers: 0,
+            })
+            .map_err(|e| e.to_string()),
+            "key_up" => inject_input(&InputEvent::KeyUp {
+                keycode: keycode.unwrap_or(0),
+                modifiers: 0,
+            })
+            .map_err(|e| e.to_string()),
+            _ => Ok(()),
+        };
+        let elapsed_ms = started.elapsed().as_millis();
+        if let Err(ref err) = res {
+            log_line(format!("[input] ERROR kind={kind} kc={keycode:?} err={err}"));
+        } else if elapsed_ms > 150 {
+            log_line(format!("[input] SLOW {elapsed_ms}ms kind={kind} btn={btn} kc={keycode:?}"));
+        } else if matches!(keycode, Some(91) | Some(92)) {
+            log_line(format!("[input] OK kind={kind} kc={keycode:?}"));
         }
-        "wheel" => inject_input(&InputEvent::Scroll {
-            dx: dx.unwrap_or(0.0),
-            dy: dy.unwrap_or(0.0),
-        })
-        .map_err(|e| e.to_string()),
-        "key_down" => inject_input(&InputEvent::KeyDown {
-            keycode: keycode.unwrap_or(0),
-            modifiers: 0,
-        })
-        .map_err(|e| e.to_string()),
-        "key_up" => inject_input(&InputEvent::KeyUp {
-            keycode: keycode.unwrap_or(0),
-            modifiers: 0,
-        })
-        .map_err(|e| e.to_string()),
-        _ => Ok(()),
-    };
-    if let Err(ref err) = res {
-        log_line(format!("[input] ERROR kind={kind} kc={keycode:?} err={err}"));
-    } else if matches!(keycode, Some(91) | Some(92)) {
-        log_line(format!("[input] OK kind={kind} kc={keycode:?}"));
-    }
-    res
+        res
+    })
+    .await
+    .map_err(|e| format!("Input task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -394,6 +402,9 @@ mod win_key_hook {
     static LAST_KEY_SC: AtomicU32 = AtomicU32::new(0);
     static LAST_KEY_WP: AtomicU32 = AtomicU32::new(0);
     static LAST_KEY_MS: AtomicU64 = AtomicU64::new(0);
+    static WATCHDOG_STARTED: AtomicBool = AtomicBool::new(false);
+    static LAST_MAIN_PONG: AtomicU64 = AtomicU64::new(0);
+    static MAIN_STALLED: AtomicBool = AtomicBool::new(false);
     static KEY_TX: OnceLock<mpsc::Sender<(u32, bool)>> = OnceLock::new();
     static LOG_TX: OnceLock<mpsc::Sender<String>> = OnceLock::new();
 
@@ -658,10 +669,49 @@ mod win_key_hook {
         }
     }
 
+    fn start_main_watchdog(app: &tauri::AppHandle) {
+        if WATCHDOG_STARTED.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let now = unsafe { GetTickCount64() };
+        LAST_MAIN_PONG.store(now, Ordering::Relaxed);
+        let app_clone = app.clone();
+        std::thread::spawn(move || {
+            let mut reported = false;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(1000));
+                let _ = app_clone.run_on_main_thread(|| {
+                    LAST_MAIN_PONG.store(unsafe { GetTickCount64() }, Ordering::Relaxed);
+                });
+                let now_ms = unsafe { GetTickCount64() };
+                let last = LAST_MAIN_PONG.load(Ordering::Relaxed);
+                let age = now_ms.saturating_sub(last);
+                if age > 2200 {
+                    MAIN_STALLED.store(true, Ordering::Relaxed);
+                    if !reported || age % 10_000 < 1200 {
+                        diag(format!(
+                            "[MAIN-STALL] main thread unresponsive for {age}ms (sharing={} iconic={})",
+                            SHARING_ACTIVE.load(Ordering::Relaxed),
+                            {
+                                let h = MAIN_HWND.load(Ordering::Relaxed);
+                                h != 0 && unsafe { IsIconic(h) != 0 }
+                            }
+                        ));
+                        reported = true;
+                    }
+                } else if MAIN_STALLED.swap(false, Ordering::Relaxed) {
+                    diag(format!("[MAIN-STALL] recovered after {age}ms"));
+                    reported = false;
+                }
+            }
+        });
+    }
+
     pub fn init_on_main_thread(app: &tauri::AppHandle) {
         init_logger();
         SELF_PID.store(std::process::id(), Ordering::SeqCst);
         refresh_hwnd_and_subclass(app);
+        start_main_watchdog(app);
 
         if KEY_TX.get().is_none() {
             let (tx, rx) = mpsc::channel::<(u32, bool)>();
@@ -743,24 +793,43 @@ mod win_key_hook {
             let mut last_jpeg = String::new();
             let mut seq: u64 = 100_000;
             let mut bg_sent_count: u64 = 0;
+            let mut fg_since: Option<std::time::Instant> = None;
 
             loop {
                 let sharing = SHARING_ACTIVE.load(Ordering::Relaxed);
                 let hwnd = MAIN_HWND.load(Ordering::Relaxed);
                 let iconic = hwnd != 0 && unsafe { IsIconic(hwnd) != 0 };
                 let is_fg = IS_FOREGROUND.load(Ordering::Relaxed);
-                let bg_needed = sharing && (iconic || !is_fg);
+                let stalled = MAIN_STALLED.load(Ordering::Relaxed);
+                let bg_needed = sharing && (iconic || !is_fg || stalled);
 
                 if !bg_needed {
-                    if let Some(mut ws) = ws_opt.take() {
-                        diag(format!("[bg] Host foreground — closing Rust background stream socket (sent={bg_sent_count})"));
-                        let _ = ws.close(None);
+                    if let Some(since) = fg_since {
+                        if !sharing || since.elapsed() >= std::time::Duration::from_millis(3000) {
+                            if let Some(mut ws) = ws_opt.take() {
+                                diag(format!("[bg] Host foreground — closing Rust background stream socket (sent={bg_sent_count})"));
+                                let _ = ws.close(None);
+                            }
+                            last_jpeg.clear();
+                            bg_sent_count = 0;
+                            fg_since = None;
+                        }
+                    } else if ws_opt.is_some() {
+                        if !sharing {
+                            if let Some(mut ws) = ws_opt.take() {
+                                diag(format!("[bg] Sharing stopped — closing Rust background stream socket (sent={bg_sent_count})"));
+                                let _ = ws.close(None);
+                            }
+                            last_jpeg.clear();
+                            bg_sent_count = 0;
+                        } else {
+                            fg_since = Some(std::time::Instant::now());
+                        }
                     }
-                    last_jpeg.clear();
-                    bg_sent_count = 0;
                     std::thread::sleep(std::time::Duration::from_millis(160));
                     continue;
                 }
+                fg_since = None;
 
                 let cfg = STREAM_CFG
                     .get()
@@ -900,10 +969,15 @@ mod win_key_hook {
 
     pub fn set_enabled(app: &tauri::AppHandle, enabled: bool) {
         init_logger();
-        let app_clone = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            init_on_main_thread(&app_clone);
-        });
+        if !HOOK_STARTED.load(Ordering::Relaxed)
+            || !SUBCLASS_STARTED.load(Ordering::Relaxed)
+            || MAIN_HWND.load(Ordering::Relaxed) == 0
+        {
+            let app_clone = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                init_on_main_thread(&app_clone);
+            });
+        }
         CAPTURE_ENABLED.store(enabled, Ordering::SeqCst);
         let fg = unsafe { GetForegroundWindow() };
         let mut fg_pid: u32 = 0;
@@ -945,15 +1019,20 @@ mod win_key_hook {
         }
         SHARING_ACTIVE.store(active, Ordering::SeqCst);
         start_bg_stream_worker();
-        let app_clone = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            init_on_main_thread(&app_clone);
-        });
+        if !HOOK_STARTED.load(Ordering::Relaxed)
+            || !SUBCLASS_STARTED.load(Ordering::Relaxed)
+            || MAIN_HWND.load(Ordering::Relaxed) == 0
+        {
+            let app_clone = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                init_on_main_thread(&app_clone);
+            });
+        }
     }
 }
 
 #[tauri::command]
-fn set_capture_win_key(app: tauri::AppHandle, enabled: bool) {
+async fn set_capture_win_key(app: tauri::AppHandle, enabled: bool) {
     #[cfg(windows)]
     win_key_hook::set_enabled(&app, enabled);
     #[cfg(not(windows))]
@@ -961,7 +1040,7 @@ fn set_capture_win_key(app: tauri::AppHandle, enabled: bool) {
 }
 
 #[tauri::command]
-fn set_sharing_active(
+async fn set_sharing_active(
     app: tauri::AppHandle,
     active: bool,
     relay_url: Option<String>,
@@ -975,7 +1054,7 @@ fn set_sharing_active(
 }
 
 #[tauri::command]
-fn append_diag_log(line: String) {
+async fn append_diag_log(line: String) {
     log_line(line);
 }
 
