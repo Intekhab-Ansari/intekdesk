@@ -291,6 +291,23 @@ export default function App() {
   const [relayInput, setRelayInput] = useState(relayUrl);
 
   useEffect(() => {
+    if (!activeDevice || !remoteFrame) return;
+    if (remoteFrame.height > remoteFrame.width && remoteFrame.width <= 900 && activeDevice.platform !== 'android') {
+      const normCurr = activeDevice.id.replace(/[-\s]/g, '');
+      const updated: Device = { ...activeDevice, platform: 'android' };
+      setActiveDevice(updated);
+      setDevices((prev) => {
+        const next = [
+          updated,
+          ...prev.filter((d) => d.id.replace(/[-\s]/g, '') !== normCurr),
+        ];
+        localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
+        return next;
+      });
+    }
+  }, [activeDevice, remoteFrame]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 850);
     return () => window.clearTimeout(timer);
   }, []);
@@ -780,22 +797,48 @@ export default function App() {
                   }`}
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0A7AFF]/12 text-[#0A7AFF]">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                        device.platform === 'android'
+                          ? 'bg-emerald-500/12 text-emerald-500'
+                          : device.platform === 'macos'
+                          ? 'bg-violet-500/12 text-violet-500'
+                          : device.platform === 'linux'
+                          ? 'bg-amber-500/12 text-amber-500'
+                          : 'bg-[#0A7AFF]/12 text-[#0A7AFF]'
+                      }`}
+                    >
                       <PlatformIcon platform={device.platform} />
                     </div>
                     <div>
                       <h3 className={`text-sm font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
                         {device.name}
                       </h3>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <span
+                          className={`font-mono text-xs font-semibold tracking-wide ${
+                            isLight ? 'text-slate-700' : 'text-slate-200'
+                          }`}
+                        >
                           {formatDeviceId(device.id)}
                         </span>
                         <span
                           className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                            isLight
-                              ? 'bg-slate-100 text-slate-600'
-                              : 'bg-white/10 text-slate-300'
+                            device.platform === 'android'
+                              ? isLight
+                                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                                : 'bg-emerald-500/15 text-emerald-300'
+                              : device.platform === 'macos'
+                              ? isLight
+                                ? 'bg-violet-50 text-violet-700 ring-1 ring-violet-200'
+                                : 'bg-violet-500/15 text-violet-300'
+                              : device.platform === 'linux'
+                              ? isLight
+                                ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                                : 'bg-amber-500/15 text-amber-300'
+                              : isLight
+                              ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200'
+                              : 'bg-blue-500/15 text-blue-300'
                           }`}
                         >
                           {device.platform === 'macos'

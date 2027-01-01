@@ -419,6 +419,42 @@ private fun IntekDeskApp() {
         val peer = activeSessionPeer
         val sender = relaySender
         if (peer != null && sender != null) {
+            val sendInfo = {
+                try {
+                    val infoJson = JSONObject()
+                        .put("kind", "device_info")
+                        .put("platform", "android")
+                        .put("name", myDeviceName.ifBlank { "Android Phone" })
+                        .toString()
+                    val msg = JSONObject()
+                        .put("type", "RelayData")
+                        .put("from_id", myDeviceId)
+                        .put("to_id", peer)
+                        .put("ciphertext_hex", infoJson)
+                        .toString()
+                    sender(msg)
+                } catch (_: Exception) {
+                }
+            }
+            appScope.launch(Dispatchers.IO) {
+                sendInfo()
+                delay(1200L)
+                sendInfo()
+                while (activeSessionPeer == peer) {
+                    delay(2000L)
+                    try {
+                        val hbJson = JSONObject().put("kind", "heartbeat").toString()
+                        val msg = JSONObject()
+                            .put("type", "RelayData")
+                            .put("from_id", myDeviceId)
+                            .put("to_id", peer)
+                            .put("ciphertext_hex", hbJson)
+                            .toString()
+                        sender(msg)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
             ScreenShareService.onFrameEncoded = { w, h, b64 ->
                 appScope.launch(Dispatchers.IO) {
                     try {
