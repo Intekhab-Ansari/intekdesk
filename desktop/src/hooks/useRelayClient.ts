@@ -137,6 +137,15 @@ export function useRelayClient(
         window.dispatchEvent(new CustomEvent('intekdesk-stream-heartbeat'));
       } else if (p.kind === 'stream_stopped') {
         window.dispatchEvent(new CustomEvent('intekdesk-stream-stopped'));
+      } else if (p.kind === 'device_info') {
+        window.dispatchEvent(
+          new CustomEvent('intekdesk-peer-info', {
+            detail: {
+              platform: typeof p.platform === 'string' ? p.platform : undefined,
+              name: typeof p.name === 'string' ? p.name : undefined,
+            },
+          })
+        );
       } else if (
         p.kind === 'mouse_move' ||
         p.kind === 'mouse_down' ||

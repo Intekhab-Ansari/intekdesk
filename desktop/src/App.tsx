@@ -173,8 +173,17 @@ export default function App() {
         fingerprint: 'Encrypted',
       };
       setDevices((prev) => {
-        const exists = prev.some((d) => d.id.replace(/[-\s]/g, '') === normPeer);
-        const next = exists ? prev : [dev, ...prev];
+        const existing = prev.find((d) => d.id.replace(/[-\s]/g, '') === normPeer);
+        const merged: Device = existing
+          ? {
+              ...existing,
+              online: true,
+              lastSeen: 'Active now',
+              name: pairingDevice?.name || existing.name,
+              platform: pairingDevice?.platform || existing.platform,
+            }
+          : dev;
+        const next = [merged, ...prev.filter((d) => d.id.replace(/[-\s]/g, '') !== normPeer)];
         localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
         return next;
       });
@@ -185,6 +194,43 @@ export default function App() {
     },
     [pairingDevice]
   );
+
+  useEffect(() => {
+    const onPeerInfo = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ platform?: string; name?: string }>).detail;
+      if (!detail) return;
+      const validPlatform =
+        detail.platform === 'windows' ||
+        detail.platform === 'macos' ||
+        detail.platform === 'linux' ||
+        detail.platform === 'android'
+          ? detail.platform
+          : undefined;
+      const cleanName = detail.name?.trim() || undefined;
+      if (!validPlatform && !cleanName) return;
+
+      setActiveDevice((curr) => {
+        if (!curr) return curr;
+        const normCurr = curr.id.replace(/[-\s]/g, '');
+        const updated: Device = {
+          ...curr,
+          platform: validPlatform ?? curr.platform,
+          name: cleanName ?? curr.name,
+        };
+        setDevices((prev) => {
+          const next = [
+            updated,
+            ...prev.filter((d) => d.id.replace(/[-\s]/g, '') !== normCurr),
+          ];
+          localStorage.setItem('intekdesk_saved_devices', JSON.stringify(next));
+          return next;
+        });
+        return updated;
+      });
+    };
+    window.addEventListener('intekdesk-peer-info', onPeerInfo);
+    return () => window.removeEventListener('intekdesk-peer-info', onPeerInfo);
+  }, []);
 
   const handleRemoteSessionEnd = useCallback((peerId: string) => {
     setActiveDevice((curr) => {
@@ -741,9 +787,26 @@ export default function App() {
                       <h3 className={`text-sm font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
                         {device.name}
                       </h3>
-                      <p className="font-mono text-xs text-slate-400">
-                        {formatDeviceId(device.id)}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs text-slate-400">
+                          {formatDeviceId(device.id)}
+                        </span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                            isLight
+                              ? 'bg-slate-100 text-slate-600'
+                              : 'bg-white/10 text-slate-300'
+                          }`}
+                        >
+                          {device.platform === 'macos'
+                            ? 'macOS'
+                            : device.platform === 'android'
+                            ? 'Mobile (Android)'
+                            : device.platform === 'linux'
+                            ? 'Linux'
+                            : 'Windows'}
+                        </span>
+                      </div>
                     </div>
                   </div>
 

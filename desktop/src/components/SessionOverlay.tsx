@@ -498,6 +498,7 @@ export function SessionOverlay({
     };
     const onBlur = () => {
       releaseAllModifiers();
+      syncWinHook(false);
     };
     const onFocus = () => {
       syncWinHook(true);
@@ -528,6 +529,23 @@ export function SessionOverlay({
   }, [role, permissions.controlInput]);
 
   useEffect(() => {
+    const ua = navigator.userAgent.toLowerCase();
+    const platform = ua.includes('mac')
+      ? 'macos'
+      : ua.includes('linux')
+      ? 'linux'
+      : ua.includes('android')
+      ? 'android'
+      : 'windows';
+    const name = localStorage.getItem('intekdesk_my_name')?.trim() || '';
+    onSendControlRef.current({ kind: 'device_info', platform, name });
+    const t = window.setTimeout(() => {
+      onSendControlRef.current({ kind: 'device_info', platform, name });
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [device.id]);
+
+  useEffect(() => {
     if (role !== 'viewer') return;
     if (remoteFrame) {
       lastStreamActivityRef.current = Date.now();
@@ -536,6 +554,23 @@ export function SessionOverlay({
       );
     }
   }, [role, remoteFrame]);
+
+  useEffect(() => {
+    const ua = navigator.userAgent.toLowerCase();
+    const platform = ua.includes('mac')
+      ? 'macos'
+      : ua.includes('linux')
+      ? 'linux'
+      : ua.includes('android')
+      ? 'android'
+      : 'windows';
+    const name = localStorage.getItem('intekdesk_my_name')?.trim() || '';
+    onSendControlRef.current({ kind: 'device_info', platform, name });
+    const t = window.setTimeout(() => {
+      onSendControlRef.current({ kind: 'device_info', platform, name });
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [device.id]);
 
   useEffect(() => {
     if (role !== 'viewer') return;

@@ -261,31 +261,13 @@ export class RelayHub extends DurableObject<Env> {
     }
   }
 
-  async webSocketClose(ws: WebSocket): Promise<void> {
-    this.cleanupPeer(ws);
+  async webSocketClose(_ws: WebSocket): Promise<void> {
+    // Do not send a premature SessionEnd on transient socket drops;
+    // explicit SessionEnd messages or client heartbeat watchdogs handle true disconnects.
   }
 
-  async webSocketError(ws: WebSocket): Promise<void> {
-    this.cleanupPeer(ws);
-  }
-
-  private cleanupPeer(ws: WebSocket): void {
-    const att = this.getAttachment(ws);
-    if (att.activePeer) {
-      const peer = this.findPeerSocket(att.activePeer);
-      if (peer) {
-        const peerAtt = this.getAttachment(peer);
-        if (peerAtt.activePeer === att.normId) {
-          peerAtt.activePeer = null;
-          this.setAttachment(peer, peerAtt);
-          this.safeSend(peer, {
-            type: 'SessionEnd',
-            from_id: att.deviceId,
-            to_id: peerAtt.deviceId,
-          });
-        }
-      }
-    }
+  async webSocketError(_ws: WebSocket): Promise<void> {
+    // Transient socket errors are recovered when the peer reconnects with the same pubkey.
   }
 }
 
