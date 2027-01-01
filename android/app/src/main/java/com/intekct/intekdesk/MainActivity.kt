@@ -1864,7 +1864,27 @@ private suspend fun testRelayConnection(
     lookupId: String
 ): Pair<String, Boolean> = withContext(Dispatchers.IO) {
     try {
-        val parts = serverAddr.split(":")
+        val trimmed = serverAddr.trim()
+        if (trimmed.startsWith("wss://") || trimmed.startsWith("ws://")) {
+            val httpUrl = trimmed
+                .replaceFirst("wss://", "https://")
+                .replaceFirst("ws://", "http://")
+                .trimEnd('/') + "/"
+            val conn = (URL(httpUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4000
+                readTimeout = 4000
+            }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val peers = json.optInt("connectedPeers", 0)
+                return@withContext "Online · Relay reachable ($peers peers connected)" to true
+            }
+            return@withContext "Relay HTTP $code ($trimmed)" to false
+        }
+
+        val parts = trimmed.split(":")
         val host = parts.getOrNull(0)?.ifBlank { return@withContext "Invalid server host" to false }
             ?: return@withContext "Invalid server host" to false
         val port = parts.getOrNull(1)?.toIntOrNull() ?: 21116
