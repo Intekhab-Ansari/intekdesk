@@ -1046,9 +1046,9 @@ export function SessionOverlay({
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-obsidian">
-      {/* Floating Glass Control Dock (Draggable) */}
+      {/* Floating Liquid-Glass Dynamic Island Dock (Draggable) */}
       <div
-        className="pointer-events-none fixed left-0 right-0 top-2.5 z-50 flex flex-col items-center px-3"
+        className="pointer-events-none fixed left-0 right-0 top-2 z-50 flex flex-col items-center px-3"
         style={{ transform: `translate(${hudOffset.x}px, ${hudOffset.y}px)` }}
       >
         {!toolbarExpanded ? (
@@ -1076,292 +1076,327 @@ export function SessionOverlay({
               hudDragRef.current = null;
               if (!wasMoved) setToolbarExpanded(true);
             }}
-            className="pointer-events-auto inline-flex cursor-grab items-center gap-2 rounded-full border border-white/15 bg-[#0B101D]/85 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_14px_38px_-10px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl transition hover:border-white/25 hover:bg-[#11192E]/90 active:cursor-grabbing"
-            title="Drag to move · Click to open controls"
+            className="hud-island pointer-events-auto group inline-flex cursor-grab items-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-semibold text-white transition duration-200 hover:scale-[1.02] hover:border-white/25 active:scale-[0.98] active:cursor-grabbing"
+            title="Drag to move · Click to expand controls"
           >
-            <GripVertical className="h-3.5 w-3.5 text-slate-400" />
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-            <span>Tools</span>
-            <span className="font-mono text-[#7DD3FC]">{formatDuration(elapsedSeconds)}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-slate-300" />
+            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400/35 via-blue-500/30 to-indigo-500/40 text-[11px] font-bold text-white ring-1 ring-white/20">
+              {(device.name || 'D').charAt(0).toUpperCase()}
+              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0B101D] shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+            </span>
+            <span className="text-[11px] font-semibold tracking-tight text-slate-100">
+              {device.name.replace(/\s*\([^)]*\)\s*$/, '').trim() || device.name}
+            </span>
+            <span className="rounded-full bg-white/[0.07] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-sky-300 ring-1 ring-white/10">
+              {formatDuration(elapsedSeconds)}
+            </span>
+            <ChevronDown className="mr-0.5 h-3.5 w-3.5 text-slate-400 transition group-hover:translate-y-0.5 group-hover:text-white" />
           </button>
         ) : (
-        <div className="pointer-events-auto flex max-w-[96vw] flex-nowrap items-center gap-1 rounded-full border border-white/15 bg-[#0B101D]/85 px-2.5 py-1.5 text-xs shadow-[0_16px_44px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl">
-          {/* Group 1: Session Identity & Live Telemetry */}
-          <span
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              hudDragRef.current = {
-                startX: e.clientX,
-                startY: e.clientY,
-                origX: hudOffset.x,
-                origY: hudOffset.y,
-                moved: true,
-              };
-            }}
-            onPointerMove={(e) => {
-              const d = hudDragRef.current;
-              if (!d) return;
-              setHudOffset({
-                x: d.origX + (e.clientX - d.startX),
-                y: d.origY + (e.clientY - d.startY),
-              });
-            }}
-            onPointerUp={() => {
-              hudDragRef.current = null;
-            }}
-            className="inline-flex shrink-0 cursor-grab items-center rounded-full p-1 text-slate-400 transition hover:bg-white/10 hover:text-white active:cursor-grabbing"
-            title="Drag to move toolbar"
-          >
-            <GripVertical className="h-3.5 w-3.5" />
-          </span>
-
-          <span className="flex shrink-0 items-center gap-1.5 pr-1 font-semibold text-white">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-            <span className="max-w-[140px] truncate">{device.name}</span>
-          </span>
-
-          <span
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.07] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-100 ring-1 ring-white/10"
-            title={`Started at ${startedAtLabel}`}
-          >
-            <Clock className="h-3 w-3 text-[#60A5FA]" />
-            {formatDuration(elapsedSeconds)}
-          </span>
-
-          <span
-            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-medium ring-1 ${
-              remoteFrame?.lossless
-                ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/25'
-                : 'bg-sky-500/15 text-sky-300 ring-sky-400/25'
-            }`}
-            title={
-              remoteFrame
-                ? `Stream: ${remoteFrame.width}×${remoteFrame.height} · ${remoteFrame.fmt === 'png' ? 'Lossless PNG' : 'JPEG 4:4:4'}`
-                : undefined
-            }
-          >
-            {role === 'host'
-              ? hostSharing
-                ? 'Live'
-                : 'Ready'
-              : remoteFrame
-              ? (() => {
-                  const resTag =
-                    remoteFrame.height >= 1400 || remoteFrame.width >= 2400
-                      ? 'QHD'
-                      : remoteFrame.height >= 1000 || remoteFrame.width >= 1800
-                      ? '1080p'
-                      : remoteFrame.height >= 850 || remoteFrame.width >= 1500
-                      ? '900p'
-                      : '720p';
-                  if (remoteFrame.lossless) {
-                    return `${resTag} · Lossless`;
-                  }
-                  return remoteFrame.fps >= 3 ? `${remoteFrame.fps} FPS · ${resTag}` : `Live · ${resTag}`;
-                })()
-              : 'Connecting…'}
-          </span>
-
-          <span
-            className={`hidden shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 sm:inline-flex ${
-              p2pConnected
-                ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/25'
-                : 'bg-amber-500/15 text-amber-300 ring-amber-400/25'
-            }`}
-            title={
-              p2pConnected
-                ? 'Direct Peer-to-Peer Encrypted (lowest latency)'
-                : 'Encrypted Relay Fallback'
-            }
-          >
-            <Lock className="h-2.5 w-2.5" />
-            {p2pConnected ? 'P2P' : 'Relay'}
-          </span>
-
-          <span className="mx-1 h-4 w-px shrink-0 bg-white/12" />
-
-          {/* Group 2: Real Interactive Controls */}
-          <button
-            onClick={() => onTogglePermission('controlInput')}
-            title={
-              permissions.controlInput
-                ? role === 'host'
-                  ? 'Remote control enabled — click to pause'
-                  : 'Mouse & keyboard enabled — click for View Only'
-                : role === 'host'
-                ? 'Remote control paused — click to allow'
-                : 'View Only — click to enable control'
-            }
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-              permissions.controlInput
-                ? 'bg-[#0A7AFF]/20 text-[#7DD3FC] ring-1 ring-[#0A7AFF]/35 hover:bg-[#0A7AFF]/30'
-                : 'bg-white/[0.06] text-slate-300 ring-1 ring-white/10 hover:bg-white/12 hover:text-white'
-            }`}
-          >
-            {permissions.controlInput ? (
-              <MousePointer2 className="h-3.5 w-3.5" />
-            ) : (
-              <Eye className="h-3.5 w-3.5" />
-            )}
-            <span className="hidden lg:inline">
-              {permissions.controlInput ? 'Control' : 'View Only'}
+        <div className="hud-island pointer-events-auto group/dock flex max-w-[96vw] flex-nowrap items-center gap-2 rounded-full px-2 py-1.5 text-xs">
+          {/* Group 1: Drag + Avatar + Short Peer Name */}
+          <div className="flex shrink-0 items-center gap-1.5 pl-0.5">
+            <span
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                hudDragRef.current = {
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  origX: hudOffset.x,
+                  origY: hudOffset.y,
+                  moved: true,
+                };
+              }}
+              onPointerMove={(e) => {
+                const d = hudDragRef.current;
+                if (!d) return;
+                setHudOffset({
+                  x: d.origX + (e.clientX - d.startX),
+                  y: d.origY + (e.clientY - d.startY),
+                });
+              }}
+              onPointerUp={() => {
+                hudDragRef.current = null;
+              }}
+              className="inline-flex cursor-grab items-center rounded-full p-1 text-slate-500 transition hover:bg-white/10 hover:text-slate-200 group-hover/dock:text-slate-400 active:cursor-grabbing"
+              title="Drag to move toolbar"
+            >
+              <GripVertical className="h-3.5 w-3.5" />
             </span>
-          </button>
 
-          {device.platform === 'android' && (
-            <div className="flex shrink-0 items-center gap-0.5">
-              <button
-                onClick={() => setShowKeyMapper((v) => !v)}
-                title="Touch / Key Mapper"
-                className={`rounded-full p-1.5 transition ${
-                  showKeyMapper
-                    ? 'bg-cyanGlow/20 text-cyanGlow'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Gamepad2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => onSendControl({ kind: 'action', action: 'BACK' })}
-                title="Android Back"
-                className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => onSendControl({ kind: 'action', action: 'HOME' })}
-                title="Android Home"
-                className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <Home className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => onSendControl({ kind: 'action', action: 'RECENTS' })}
-                title="Android Recents"
-                className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <Layers className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+            <span
+              className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400/35 via-blue-500/30 to-indigo-500/40 text-[11px] font-bold text-white ring-1 ring-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]"
+              title={device.name}
+            >
+              {(device.name || 'D').charAt(0).toUpperCase()}
+              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0B101D] shadow-[0_0_8px_rgba(52,211,153,0.95)]" />
+            </span>
 
-          {role === 'viewer' && (
-            <>
-              <button
-                onClick={() => sendKeyCombo([91])}
-                title="Open Start Menu on Remote PC"
-                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
-              >
-                <Monitor className="h-3.5 w-3.5 text-[#60A5FA]" />
-                <span className="hidden md:inline">Win</span>
-              </button>
+            <span
+              className="max-w-[116px] truncate pr-0.5 text-[12px] font-semibold tracking-tight text-white"
+              title={device.name}
+            >
+              {device.name.replace(/\s*\([^)]*\)\s*$/, '').trim() || device.name}
+            </span>
+          </div>
 
-              <button
-                onClick={() => {
-                  setShowDrawer(false);
-                  setShowKeysMenu((v) => !v);
-                }}
-                title="Shortcuts & Quick Actions"
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-                  showKeysMenu
-                    ? 'bg-white/15 text-white ring-1 ring-white/20'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Keyboard className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">Actions</span>
-                <ChevronDown className="h-3 w-3 opacity-70" />
-              </button>
+          {/* Group 2: Unified Live Telemetry Capsule */}
+          <div className="flex shrink-0 items-center gap-2 rounded-full bg-white/[0.045] px-2.5 py-1 ring-1 ring-white/[0.08] shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)]">
+            <span
+              className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-slate-300"
+              title={`Started at ${startedAtLabel}`}
+            >
+              <Clock className="h-3 w-3 text-sky-400/90" />
+              {formatDuration(elapsedSeconds)}
+            </span>
 
-              <button
-                onClick={handleScreenshot}
-                disabled={!remoteFrame}
-                title="Save lossless PNG screenshot"
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition disabled:opacity-40 ${
-                  shotSaved
-                    ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {shotSaved ? <Check className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
-                <span className="hidden xl:inline">{shotSaved ? 'Saved' : 'Shot'}</span>
-              </button>
+            <span className="h-3 w-px bg-white/10" />
 
-              <button
-                onClick={() => setFitMode((m) => (m === 'fit' ? 'fill' : 'fit'))}
-                title={fitMode === 'fit' ? 'Stretch to Fill Screen' : 'Keep Original Aspect Ratio'}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-                  fitMode === 'fill'
-                    ? 'bg-[#0A7AFF]/25 text-[#7DD3FC] ring-1 ring-[#0A7AFF]/30'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <Scan className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{fitMode === 'fill' ? 'Fill' : 'Fit'}</span>
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={() => {
-              setShowKeysMenu(false);
-              setShowDrawer((v) => !v);
-            }}
-            title="Quality & Session Info"
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-              showDrawer
-                ? 'bg-white/15 text-white ring-1 ring-white/20'
-                : 'text-slate-200 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Quality</span>
-          </button>
-
-          <button
-            onClick={() => void toggleFullscreen()}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen (1:1 sharpest)'}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full p-1.5 text-slate-200 transition hover:bg-white/10 hover:text-white"
-          >
-            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-          </button>
-
-          <span className="mx-0.5 h-4 w-px shrink-0 bg-white/12" />
-
-          {/* Group 3: Collapse & End */}
-          <button
-            onClick={() => {
-              setShowDrawer(false);
-              setShowKeysMenu(false);
-              setToolbarExpanded(false);
-            }}
-            title="Collapse toolbar for max screen area"
-            className="inline-flex shrink-0 items-center rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            <ChevronUp className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            onClick={() => {
-              onSendControlRef.current({ kind: 'stream_stopped' });
-              if (role === 'host') {
-                hostStreamRef.current?.getTracks().forEach((t) => t.stop());
-                setHostSharing(false);
+            <span
+              className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums ${
+                remoteFrame?.lossless ? 'text-emerald-300' : 'text-sky-200'
+              }`}
+              title={
+                remoteFrame
+                  ? `Stream: ${remoteFrame.width}×${remoteFrame.height} · ${remoteFrame.fmt === 'png' ? 'Lossless PNG' : 'JPEG 4:4:4'}`
+                  : undefined
               }
-              onDisconnect();
-            }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-rose-500/90 to-red-600/90 px-3 py-1 text-[11px] font-semibold text-white shadow-[0_4px_14px_rgba(244,63,94,0.35)] transition hover:from-rose-500 hover:to-red-500"
-          >
-            <PhoneOff className="h-3 w-3" /> End
-          </button>
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  remoteFrame?.lossless
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]'
+                    : 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.85)]'
+                }`}
+              />
+              {role === 'host'
+                ? hostSharing
+                  ? 'Live'
+                  : 'Ready'
+                : remoteFrame
+                ? (() => {
+                    const resTag =
+                      remoteFrame.height >= 1400 || remoteFrame.width >= 2400
+                        ? 'QHD'
+                        : remoteFrame.height >= 1000 || remoteFrame.width >= 1800
+                        ? '1080p'
+                        : remoteFrame.height >= 850 || remoteFrame.width >= 1500
+                        ? '900p'
+                        : '720p';
+                    if (remoteFrame.lossless) {
+                      return `${resTag} · Lossless`;
+                    }
+                    return remoteFrame.fps >= 3 ? `${remoteFrame.fps} FPS · ${resTag}` : `Live · ${resTag}`;
+                  })()
+                : 'Connecting…'}
+            </span>
+
+            <span className="hidden h-3 w-px bg-white/10 sm:inline-block" />
+
+            <span
+              className={`hidden items-center gap-1 text-[10.5px] font-semibold tracking-wide sm:inline-flex ${
+                p2pConnected ? 'text-emerald-300' : 'text-amber-300'
+              }`}
+              title={
+                p2pConnected
+                  ? 'Direct Peer-to-Peer Encrypted (lowest latency)'
+                  : 'Encrypted Relay Fallback'
+              }
+            >
+              {p2pConnected ? <ShieldCheck className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+              {p2pConnected ? 'P2P' : 'Relay'}
+            </span>
+          </div>
+
+          {/* Group 3: Segmented Liquid-Glass Action Well */}
+          <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/[0.04] p-0.5 ring-1 ring-white/[0.08]">
+            <button
+              onClick={() => onTogglePermission('controlInput')}
+              title={
+                permissions.controlInput
+                  ? role === 'host'
+                    ? 'Remote control enabled — click to pause'
+                    : 'Mouse & keyboard enabled — click for View Only'
+                  : role === 'host'
+                  ? 'Remote control paused — click to allow'
+                  : 'View Only — click to enable control'
+              }
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.96] ${
+                permissions.controlInput
+                  ? 'bg-gradient-to-b from-[#1D8FFF]/35 to-[#0A7AFF]/25 text-sky-100 ring-1 ring-sky-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_14px_-4px_rgba(14,165,233,0.5)] hover:from-[#1D8FFF]/45'
+                  : 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/30 hover:bg-amber-500/25'
+              }`}
+            >
+              {permissions.controlInput ? (
+                <MousePointer2 className="h-3 w-3 text-sky-300" />
+              ) : (
+                <Eye className="h-3 w-3 text-amber-300" />
+              )}
+              <span className="hidden lg:inline">
+                {permissions.controlInput ? 'Control' : 'View Only'}
+              </span>
+            </button>
+
+            {device.platform === 'android' && (
+              <div className="flex shrink-0 items-center gap-0.5 px-0.5">
+                <button
+                  onClick={() => setShowKeyMapper((v) => !v)}
+                  title="Touch / Key Mapper"
+                  className={`rounded-full p-1.5 transition active:scale-95 ${
+                    showKeyMapper
+                      ? 'bg-cyanGlow/20 text-cyanGlow'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Gamepad2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={() => onSendControl({ kind: 'action', action: 'BACK' })}
+                  title="Android Back"
+                  className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white active:scale-95"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={() => onSendControl({ kind: 'action', action: 'HOME' })}
+                  title="Android Home"
+                  className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white active:scale-95"
+                >
+                  <Home className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={() => onSendControl({ kind: 'action', action: 'RECENTS' })}
+                  title="Android Recents"
+                  className="rounded-full p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white active:scale-95"
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {role === 'viewer' && (
+              <>
+                <button
+                  onClick={() => sendKeyCombo([91])}
+                  title="Open Start Menu on Remote PC (Win Key)"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-white/12 hover:text-white active:scale-[0.96]"
+                >
+                  <Monitor className="h-3.5 w-3.5 text-sky-400" />
+                  <span className="hidden md:inline">Win</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowDrawer(false);
+                    setShowKeysMenu((v) => !v);
+                  }}
+                  title="Shortcuts & Quick Actions"
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition active:scale-[0.96] ${
+                    showKeysMenu
+                      ? 'bg-white/16 text-white ring-1 ring-white/20'
+                      : 'text-slate-200 hover:bg-white/12 hover:text-white'
+                  }`}
+                >
+                  <Keyboard className="h-3.5 w-3.5" />
+                  <span className="hidden lg:inline">Actions</span>
+                  <ChevronDown className={`h-3 w-3 opacity-70 transition ${showKeysMenu ? 'rotate-180' : ''}`} />
+                </button>
+
+                <button
+                  onClick={handleScreenshot}
+                  disabled={!remoteFrame}
+                  title="Save lossless PNG screenshot"
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition active:scale-[0.96] disabled:opacity-40 ${
+                    shotSaved
+                      ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35'
+                      : 'text-slate-300 hover:bg-white/12 hover:text-white'
+                  }`}
+                >
+                  {shotSaved ? <Check className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
+                  {shotSaved && <span className="text-[10.5px] font-semibold">Saved</span>}
+                </button>
+
+                <button
+                  onClick={() => setFitMode((m) => (m === 'fit' ? 'fill' : 'fit'))}
+                  title={fitMode === 'fit' ? 'Display: Fit (click to Fill)' : 'Display: Fill (click to Fit)'}
+                  className={`inline-flex shrink-0 items-center rounded-full p-1.5 transition active:scale-95 ${
+                    fitMode === 'fill'
+                      ? 'bg-[#0A7AFF]/25 text-sky-200 ring-1 ring-sky-400/35'
+                      : 'text-slate-300 hover:bg-white/12 hover:text-white'
+                  }`}
+                >
+                  <Scan className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+
+            <button
+              onClick={() => {
+                setShowKeysMenu(false);
+                setShowDrawer((v) => !v);
+              }}
+              title={`Quality (${streamQuality}) & Session Info`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition active:scale-[0.96] ${
+                showDrawer
+                  ? 'bg-white/16 text-white ring-1 ring-white/20'
+                  : 'text-slate-200 hover:bg-white/12 hover:text-white'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-300" />
+              <span className="hidden md:inline">
+                {streamQuality === 'auto'
+                  ? 'Auto'
+                  : streamQuality === 'ultra'
+                  ? 'Ultra'
+                  : streamQuality === 'balanced'
+                  ? '1080p'
+                  : 'Smooth'}
+              </span>
+            </button>
+
+            <button
+              onClick={() => void toggleFullscreen()}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen (sharpest 1:1 pixels)'}
+              className="inline-flex shrink-0 items-center rounded-full p-1.5 text-slate-300 transition hover:bg-white/12 hover:text-white active:scale-95"
+            >
+              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+
+          {/* Group 4: Collapse & Glossy End Pill */}
+          <div className="flex shrink-0 items-center gap-1 pr-0.5">
+            <button
+              onClick={() => {
+                setShowDrawer(false);
+                setShowKeysMenu(false);
+                setToolbarExpanded(false);
+              }}
+              title="Collapse toolbar"
+              className="inline-flex shrink-0 items-center rounded-full p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white active:scale-95"
+            >
+              <ChevronUp className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              onClick={() => {
+                onSendControlRef.current({ kind: 'stream_stopped' });
+                if (role === 'host') {
+                  hostStreamRef.current?.getTracks().forEach((t) => t.stop());
+                  setHostSharing(false);
+                }
+                onDisconnect();
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#FF4D6A] to-[#D9234A] px-3 py-1 text-[11px] font-semibold tracking-wide text-white shadow-[0_6px_18px_-4px_rgba(244,63,94,0.7),inset_0_1px_0_rgba(255,255,255,0.32)] transition hover:brightness-110 active:scale-[0.96]"
+            >
+              <PhoneOff className="h-3 w-3" /> End
+            </button>
+          </div>
         </div>
         )}
 
         {/* Anchored Quick Actions Menu */}
         {toolbarExpanded && showKeysMenu && role === 'viewer' && (
-          <div className="pointer-events-auto mt-2 w-60 rounded-2xl border border-white/15 bg-[#0B101D]/92 p-1.5 text-xs text-slate-200 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
-            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="hud-popover pointer-events-auto mt-2.5 w-64 rounded-2xl p-1.5 text-xs text-slate-200">
+            <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
               Remote Shortcuts
             </div>
             {(
@@ -1375,21 +1410,21 @@ export function SessionOverlay({
               <button
                 key={label}
                 onClick={run}
-                className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left transition hover:bg-white/10"
+                className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[0.09] active:scale-[0.99]"
               >
                 <span className="font-medium text-white">{label}</span>
-                <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                <span className="hud-keycap rounded-md px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
                   {keys}
                 </span>
               </button>
             ))}
-            <div className="my-1 h-px bg-white/10" />
+            <div className="mx-2 my-1 h-px bg-white/10" />
             <button
               onClick={() => {
                 onSendControlRef.current({ kind: 'force_refresh' });
                 setShowKeysMenu(false);
               }}
-              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/10"
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[0.09] active:scale-[0.99]"
             >
               <RefreshCw className="h-3.5 w-3.5 text-sky-400" />
               <span className="font-medium text-white">Refresh Crisp Frame</span>
@@ -1399,7 +1434,7 @@ export function SessionOverlay({
                 onSendControlRef.current({ kind: 'lock_pc' });
                 setShowKeysMenu(false);
               }}
-              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-amber-200 transition hover:bg-amber-500/15"
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-amber-200 transition hover:bg-amber-500/15 active:scale-[0.99]"
             >
               <Lock className="h-3.5 w-3.5 text-amber-400" />
               <span className="font-medium">Lock Remote PC</span>
@@ -1409,7 +1444,7 @@ export function SessionOverlay({
 
         {/* Anchored Quality & Session Info Panel */}
         {toolbarExpanded && showDrawer && (
-          <aside className="pointer-events-auto mt-2 w-80 rounded-2xl border border-white/15 bg-[#0B101D]/92 p-4 text-xs text-slate-200 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.9)] backdrop-blur-2xl">
+          <aside className="hud-popover pointer-events-auto mt-2.5 w-80 rounded-2xl p-4 text-xs text-slate-200">
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
                 <SlidersHorizontal className="h-4 w-4 text-[#60A5FA]" />

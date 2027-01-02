@@ -2,6 +2,16 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.100] - 2027-01-02
+
+### Polished
+- **Liquid-glass Dynamic Island session bar (`index.css`, `SessionOverlay.tsx`):**
+  - Added subtle top specular sheen, deep ambient elevation glow, and crisp glass border (`.hud-island`, `.hud-popover`, `.hud-keycap`).
+  - Added circular gradient peer avatar badge with glowing corner status dot and shortened device label (`Designer`, full name on hover).
+  - Grouped clock, live FPS/resolution/lossless dot, and `P2P`/`Relay` badge inside one unified telemetry capsule.
+  - Wrapped interactive tools inside a compact segmented glass pill with glowing sapphire `Control` / amber `View Only` states, sleek icon-only `Shot`/`Fit`/`Fullscreen` buttons, tactile press feedback, dynamic active quality label (`Auto`/`Ultra`/`1080p`/`Smooth`), and a top-lit glossy crimson `End` button.
+  - Upgraded the collapsed island pill and anchored `Actions` / `Quality` popovers with matching glass sheen and elevated keycap badges.
+
 ## [v0.2.99] - 2027-01-02
 
 ### Changed & Added
