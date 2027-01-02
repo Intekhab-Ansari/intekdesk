@@ -2,6 +2,12 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.103] - 2027-01-02
+
+### Changed & Improved
+- **Android Play Protect friction reduction (`AndroidManifest.xml`, `MainActivity.kt`):** Removed `android.permission.REQUEST_INSTALL_PACKAGES`, unused `FileProvider` manifest provider, and `res/xml/file_paths.xml`. In-app update buttons now open the official release APK link cleanly in the browser (`Intent.ACTION_VIEW`) instead of self-installing via `PackageInstaller`.
+- **Android install guide (`website/src/components/Downloads.tsx`):** Added collapsible, scannable Play Protect install steps right inside the Android download card (More details → Install anyway, temporary Play Protect Scan apps toggle, `adb install` PC shortcut, and Android 13+ Allow restricted settings).
+
 ## [v0.2.102] - 2027-01-02
 
 ### Polished

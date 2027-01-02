@@ -1,16 +1,16 @@
 {
-  "version": "0.2.102",
+  "version": "0.2.103",
   "releaseDate": "2027-01-02",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.102",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.103",
   "notes": [
-    "IntekDesk v0.2.102 — Redesigned Explore IntekCT Tools spotlight card in the desktop sidebar (Light & Dark mode) with gradient depth, category pills, and crisp Browse All Tools button."
+    "IntekDesk v0.2.103 — Removed REQUEST_INSTALL_PACKAGES from Android APK to reduce Play Protect friction (in-app updates now open the browser download), plus added clear Play Protect install steps on the website's Android card."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.102/IntekDesk_0.2.102_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.102",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.102/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.102/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.102"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.103/IntekDesk_0.2.103_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.103",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.103/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.103/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.103"
   }
 }

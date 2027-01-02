@@ -1,9 +1,11 @@
 import {
   Check,
+  ChevronDown,
   Download,
   Laptop,
   Monitor,
   Server,
+  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Terminal,
@@ -125,6 +127,40 @@ export function Downloads() {
                   <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
                     Requires {platform.requirements}
                   </p>
+                  {platform.id === 'android' && (
+                    <details className="group mt-2.5 rounded-lg border border-amber-200/80 bg-amber-50/70 text-[11px] text-amber-950">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold text-amber-900 select-none [&::-webkit-details-marker]:hidden">
+                        <span className="flex items-center gap-1.5">
+                          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                          Blocked by Play Protect? Install steps
+                        </span>
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-amber-700 transition-transform group-open:rotate-180" />
+                      </summary>
+                      <ol className="space-y-1.5 border-t border-amber-200/70 px-3 py-2.5 leading-relaxed text-amber-900/90">
+                        <li>
+                          <strong className="font-semibold text-amber-950">1.</strong>{' '}
+                          Tap <strong>More details</strong> → <strong>Install anyway</strong> if shown.
+                        </li>
+                        <li>
+                          <strong className="font-semibold text-amber-950">2.</strong>{' '}
+                          If blocked: open <strong>Play Store → Profile → Play Protect → ⚙</strong>, turn off{' '}
+                          <strong>Scan apps</strong>, install the APK, then turn it <strong>back on</strong>.
+                        </li>
+                        <li>
+                          <strong className="font-semibold text-amber-950">3.</strong>{' '}
+                          PC shortcut:{' '}
+                          <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[10px] text-amber-950">
+                            adb install intekdesk-android.apk
+                          </code>
+                        </li>
+                        <li>
+                          <strong className="font-semibold text-amber-950">4.</strong>{' '}
+                          Android 13+ control greyed out? Go to{' '}
+                          <strong>Settings → Apps → IntekDesk → ⋮ → Allow restricted settings</strong>.
+                        </li>
+                      </ol>
+                    </details>
+                  )}
                 </div>
               </article>
             );

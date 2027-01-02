@@ -1,14 +1,10 @@
 package com.intekct.intekdesk
 
 import android.app.Activity
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageInstaller
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.projection.MediaProjectionManager
@@ -70,7 +66,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -89,7 +84,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,7 +107,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import com.intekct.intekdesk.bridge.NativeCore
 import com.intekct.intekdesk.service.IntekDeskAccessibilityService
 import com.intekct.intekdesk.service.ScreenShareService
@@ -124,8 +117,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
-import java.io.File
-import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.io.PrintWriter
 import java.net.HttpURLConnection
@@ -1279,10 +1270,7 @@ private fun AppHeader(
         }
 
         if (latestVersion != null) {
-            var downloading by remember { mutableStateOf(false) }
-            var progress by remember { mutableFloatStateOf(0f) }
-            var updateMsg by remember { mutableStateOf("Update ready: v$latestVersion") }
-            val scope = rememberCoroutineScope()
+            var updateMsg by remember(latestVersion) { mutableStateOf("Update ready: v$latestVersion") }
 
             Spacer(modifier = Modifier.height(12.dp))
             Column(
@@ -1291,23 +1279,9 @@ private fun AppHeader(
                     .clip(RoundedCornerShape(14.dp))
                     .background(pal.accent.copy(alpha = if (pal.isLight) 0.09f else 0.16f))
                     .border(1.dp, pal.accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                    .clickable(enabled = !downloading) {
-                        downloading = true
-                        updateMsg = "Downloading v$latestVersion..."
-                        scope.launch {
-                            downloadAndInstallApk(
-                                context = context,
-                                apkUrl = latestUrl,
-                                onProgress = { pct, mbText ->
-                                    progress = pct
-                                    updateMsg = "Downloading v$latestVersion · $mbText"
-                                },
-                                onError = { err ->
-                                    downloading = false
-                                    updateMsg = "Update failed: $err"
-                                }
-                            )
-                        }
+                    .clickable {
+                        val err = openApkUpdateInBrowser(context, latestUrl)
+                        updateMsg = err ?: "Opening v$latestVersion in browser..."
                     }
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
@@ -1327,22 +1301,10 @@ private fun AppHeader(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (downloading) "${(progress * 100).toInt()}%" else "Update Now",
+                        text = "Update Now",
                         color = pal.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
-                    )
-                }
-                if (downloading) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(50)),
-                        color = pal.accent,
-                        trackColor = pal.border
                     )
                 }
             }
@@ -1928,9 +1890,6 @@ private fun SecurityTab(
     val scope = rememberCoroutineScope()
     var checkMsg by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(false) }
-    var dlProgress by remember { mutableFloatStateOf(0f) }
-    var dlLabel by remember { mutableStateOf("") }
     val items = listOf(
         "Encryption" to "Private End-to-End Encrypted",
         "Device Verification" to "6-Digit Security Code",
@@ -1985,26 +1944,11 @@ private fun SecurityTab(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    enabled = !checking && !downloading,
+                    enabled = !checking,
                     onClick = {
                         if (latestVersion != null) {
-                            downloading = true
-                            dlProgress = 0f
-                            dlLabel = "Starting download..."
-                            scope.launch {
-                                downloadAndInstallApk(
-                                    context = context,
-                                    apkUrl = latestUrl,
-                                    onProgress = { p, msg ->
-                                        dlProgress = p
-                                        dlLabel = msg
-                                    },
-                                    onError = { err ->
-                                        downloading = false
-                                        checkMsg = err
-                                    }
-                                )
-                            }
+                            val err = openApkUpdateInBrowser(context, latestUrl)
+                            checkMsg = err ?: "Opened v$latestVersion download in browser."
                         } else {
                             checking = true
                             scope.launch {
@@ -2018,7 +1962,6 @@ private fun SecurityTab(
                 ) {
                     Text(
                         text = when {
-                            downloading -> "Updating…"
                             checking -> "Checking…"
                             latestVersion != null -> "Update Now"
                             else -> "Check Updates"
@@ -2028,20 +1971,6 @@ private fun SecurityTab(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-            }
-            if (downloading) {
-                Spacer(modifier = Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { dlProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = pal.accent,
-                    trackColor = pal.border
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(dlLabel, color = pal.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -2189,172 +2118,18 @@ private suspend fun testRelayConnection(
     }
 }
 
-private suspend fun downloadAndInstallApk(
-    context: Context,
-    apkUrl: String,
-    onProgress: (Float, String) -> Unit,
-    onError: (String) -> Unit
-) = withContext(Dispatchers.IO) {
-    try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            withContext(Dispatchers.Main) {
-                onError("Permission needed: Enable 'Allow from this source' for IntekDesk, then tap Update Now again.")
-                val permIntent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(permIntent)
-            }
-            return@withContext
+private fun openApkUpdateInBrowser(context: Context, apkUrl: String): String? {
+    val safeUrl = apkUrl.trim()
+    if (!safeUrl.startsWith("https://", ignoreCase = true) && !safeUrl.startsWith("http://", ignoreCase = true)) {
+        return "Invalid update link."
+    }
+    return try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-
-        val dlClient = OkHttpClient.Builder()
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
-        val req = Request.Builder()
-            .url(apkUrl)
-            .header("Accept-Encoding", "identity")
-            .build()
-        dlClient.newCall(req).execute().use { resp ->
-            val code = resp.code
-            if (code != 200) {
-                withContext(Dispatchers.Main) {
-                    onError("Download failed (HTTP $code). Release APK may still be building — retry in 1 minute.")
-                }
-                return@withContext
-            }
-
-            val body = resp.body ?: run {
-                withContext(Dispatchers.Main) {
-                    onError("Empty response body from server.")
-                }
-                return@withContext
-            }
-
-            val total = body.contentLength().coerceAtLeast(1L)
-            val outFile = File(context.cacheDir, "intekdesk-update.apk")
-
-            var downloaded = 0L
-            body.byteStream().buffered(128 * 1024).use { input ->
-                FileOutputStream(outFile).buffered(128 * 1024).use { output ->
-                    val buf = ByteArray(128 * 1024)
-                    var lastReport = 0L
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read <= 0) break
-                        output.write(buf, 0, read)
-                        downloaded += read
-                        val now = System.currentTimeMillis()
-                        if (now - lastReport > 150) {
-                            lastReport = now
-                            val pct = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                            val mbDone = "%.1f".format(downloaded / (1024.0 * 1024.0))
-                            val mbTotal = "%.1f".format(total / (1024.0 * 1024.0))
-                            withContext(Dispatchers.Main) {
-                                onProgress(pct, "$mbDone / $mbTotal MB")
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (downloaded < 500_000L) {
-                outFile.delete()
-                withContext(Dispatchers.Main) {
-                    onError("Downloaded file was incomplete ($downloaded bytes). Check internet and retry.")
-                }
-                return@withContext
-            }
-
-            withContext(Dispatchers.Main) {
-                onProgress(0.95f, "Installing update...")
-            }
-
-            val pkgInstaller = context.packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            val sessionId = pkgInstaller.createSession(params)
-            val actionName = "${context.packageName}.INSTALL_STATUS_${System.currentTimeMillis()}"
-
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(ctx: Context, intent: Intent) {
-                    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
-                    if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                        val confirmIntent: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                        } else {
-                            @Suppress("DEPRECATION")
-                            intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                        }
-                        if (confirmIntent != null) {
-                            confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            ctx.startActivity(confirmIntent)
-                        }
-                        return
-                    }
-
-                    try {
-                        context.applicationContext.unregisterReceiver(this)
-                    } catch (_: Exception) {
-                    }
-
-                    when (status) {
-                        PackageInstaller.STATUS_SUCCESS -> {
-                            onProgress(1f, "Installed! Reopen IntekDesk if it doesn't restart.")
-                        }
-                        PackageInstaller.STATUS_FAILURE_CONFLICT -> {
-                            onError("Update blocked: Older version has a different signature. Uninstall IntekDesk once, then install v0.2.13+ (future updates will work in 1 tap).")
-                        }
-                        PackageInstaller.STATUS_FAILURE_STORAGE -> {
-                            onError("Not enough storage space on your phone. Free up ~50 MB and try again.")
-                        }
-                        PackageInstaller.STATUS_FAILURE_ABORTED -> {
-                            onError("Installation was cancelled.")
-                        }
-                        PackageInstaller.STATUS_FAILURE_BLOCKED -> {
-                            onError("Blocked by phone security. Enable 'Allow from this source' for IntekDesk and retry.")
-                        }
-                        PackageInstaller.STATUS_FAILURE_INVALID -> {
-                            onError("Downloaded update file was invalid. Tap Update Now to try again.")
-                        }
-                        else -> {
-                            val rawMsg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Unknown error"
-                            onError("Installation failed: $rawMsg")
-                        }
-                    }
-                }
-            }
-
-            val filter = IntentFilter(actionName)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("DEPRECATION")
-                context.applicationContext.registerReceiver(receiver, filter)
-            }
-
-            pkgInstaller.openSession(sessionId).use { session ->
-                session.openWrite("intekdesk-update.apk", 0, downloaded).use { out ->
-                    outFile.inputStream().buffered(128 * 1024).use { input ->
-                        input.copyTo(out, 128 * 1024)
-                    }
-                    session.fsync(out)
-                }
-                val callbackIntent = Intent(actionName).setPackage(context.packageName)
-                val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                } else {
-                    PendingIntent.FLAG_UPDATE_CURRENT
-                }
-                val statusPending = PendingIntent.getBroadcast(context, sessionId, callbackIntent, piFlags)
-                session.commit(statusPending.intentSender)
-            }
-        }
-    } catch (e: Exception) {
-        withContext(Dispatchers.Main) {
-            onError("Update failed: ${e.message ?: "Network or storage error"}. Check connection and retry.")
-        }
+        context.startActivity(intent)
+        null
+    } catch (_: Exception) {
+        "No browser found to open update link."
     }
 }

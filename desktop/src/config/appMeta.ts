@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.2.102';
+export const APP_VERSION = '0.2.103';
 export const APPLIED_VERSION_KEY = 'intekdesk_applied_version';
 export const UPDATE_MANIFEST_URL =
   'https://raw.githubusercontent.com/Intekhab-Ansari/intekdesk/main/website/public/version.json';

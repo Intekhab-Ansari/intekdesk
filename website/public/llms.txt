@@ -6,14 +6,14 @@ Official Website: https://intekdesk.vercel.app/
 How to Use Guide: https://intekdesk.vercel.app/#guide
 Downloads: https://intekdesk.vercel.app/#downloads
 IntekCT Tools Ecosystem: https://intekcttechnology.vercel.app/tools
-Latest Release: https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.101
+Latest Release: https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.103
 Source Code: https://github.com/Intekhab-Ansari/intekdesk
 Creator: Intekhab Ansari (https://intekhab-ansari.vercel.app/)
 
 ## Summary
 IntekDesk lets users share and control Windows 10/11, macOS 12.3+, Linux, and Android 10+ devices using a simple 9-digit ID or QR invite link. Free forever with zero session time limits and no account required.
 
-## Key Features (v0.2.100)
+## Key Features (v0.2.103)
 - **No Time Limits:** Direct peer-to-peer connection (with encrypted relay fallback) and optional self-hosted server.
 - **Auto-Sharp Quality:** Starts sharp at 1080p `4:4:4` and automatically adapts on slower internet while preserving text clarity, plus lossless PNG settle frames when the screen is idle.
 - **Raw Binary P2P Framing:** Low-latency `IDF1` binary DataChannel transport with automatic legacy JSON fallback.
