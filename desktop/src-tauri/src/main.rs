@@ -96,6 +96,36 @@ pub(crate) fn encode_frame_jpeg(
     Ok((w, h, jpg))
 }
 
+pub(crate) fn encode_frame_png(
+    frame: &intekdesk_core::CapturedFrame,
+    max_width: u32,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    let out_frame = downscale_bgra(frame, max_width.max(320));
+    let w = out_frame.width;
+    let h = out_frame.height;
+    let pixels = (w as usize) * (h as usize);
+    let mut rgb = Vec::with_capacity(pixels * 3);
+    for px in out_frame.bgra.chunks_exact(4) {
+        rgb.push(px[2]);
+        rgb.push(px[1]);
+        rgb.push(px[0]);
+    }
+    let mut out = Vec::with_capacity((pixels / 2).max(4096));
+    {
+        let mut encoder = png::Encoder::new(&mut out, w, h);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Balanced);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| format!("PNG header failed: {e}"))?;
+        writer
+            .write_image_data(&rgb)
+            .map_err(|e| format!("PNG encode failed: {e}"))?;
+    }
+    Ok((w, h, out))
+}
+
 fn capture_jpeg_data(
     max_width: Option<u32>,
     quality: Option<u8>,
@@ -152,15 +182,16 @@ fn parse_query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
     None
 }
 
-fn write_http_response(
+fn write_http_response_with_headers(
     stream: &mut std::net::TcpStream,
     status: &str,
     content_type: &str,
+    extra_headers: &str,
     body: &[u8],
 ) {
     use std::io::Write;
     let header = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Expose-Headers: X-Frame-W, X-Frame-H, X-Frame-Fmt, X-Frame-Q, X-Frame-Chroma, X-Frame-Enc-Ms\r\nCache-Control: no-store\r\nConnection: close\r\n{extra_headers}\r\n",
         body.len()
     );
     let _ = stream.write_all(header.as_bytes());
@@ -168,6 +199,15 @@ fn write_http_response(
         let _ = stream.write_all(body);
     }
     let _ = stream.flush();
+}
+
+fn write_http_response(
+    stream: &mut std::net::TcpStream,
+    status: &str,
+    content_type: &str,
+    body: &[u8],
+) {
+    write_http_response_with_headers(stream, status, content_type, "", body);
 }
 
 fn handle_frame_http_client(mut stream: std::net::TcpStream, token: &str) {
@@ -211,7 +251,7 @@ fn handle_frame_http_client(mut stream: std::net::TcpStream, token: &str) {
     }
 
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    if path != "/frame" {
+    if path != "/frame" && path != "/frame_bin" {
         write_http_response(&mut stream, "404 Not Found", "text/plain", b"");
         return;
     }
@@ -224,6 +264,60 @@ fn handle_frame_http_client(mut stream: std::net::TcpStream, token: &str) {
     let quality = parse_query_param(query, "quality").and_then(|v| v.parse::<u8>().ok());
     let chroma_444 = parse_query_param(query, "chroma").map(|v| v == "444" || v == "1" || v == "true");
     let started = std::time::Instant::now();
+
+    if path == "/frame_bin" {
+        let fmt = parse_query_param(query, "fmt").unwrap_or("jpeg");
+        let is_png = fmt == "png";
+        let max_w = max_width.unwrap_or(1920).max(320);
+        let q = quality.unwrap_or(90).clamp(40, 96);
+        let sharp = chroma_444.unwrap_or(true);
+        match capture_primary_screen_locked().and_then(|frame| {
+            if is_png {
+                encode_frame_png(&frame, max_w).map(|(w, h, b)| (w, h, b, "image/png", "png", 100u8, "lossless"))
+            } else {
+                encode_frame_jpeg(&frame, max_w, q, sharp).map(|(w, h, b)| {
+                    (
+                        w,
+                        h,
+                        b,
+                        "image/jpeg",
+                        "jpeg",
+                        q,
+                        if sharp { "444" } else { "420" },
+                    )
+                })
+            }
+        }) {
+            Ok((w, h, bytes, mime, fmt_label, used_q, chroma_label)) => {
+                let ms = started.elapsed().as_millis();
+                static BIN_FIRST_LOGGED: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                let is_first = !BIN_FIRST_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed);
+                if is_first || is_png || ms > 450 {
+                    log_line(format!(
+                        "[frame-bin] {} {ms}ms {w}x{h} {}KB fmt={fmt_label} q={used_q} chroma={chroma_label}",
+                        if is_first { "first" } else if is_png { "png" } else { "slow" },
+                        bytes.len() / 1024
+                    ));
+                }
+                let extra = format!(
+                    "X-Frame-W: {w}\r\nX-Frame-H: {h}\r\nX-Frame-Fmt: {fmt_label}\r\nX-Frame-Q: {used_q}\r\nX-Frame-Chroma: {chroma_label}\r\nX-Frame-Enc-Ms: {ms}\r\n"
+                );
+                write_http_response_with_headers(&mut stream, "200 OK", mime, &extra, &bytes);
+            }
+            Err(err) => {
+                log_line(format!("[frame-bin] ERROR: {err}"));
+                write_http_response(
+                    &mut stream,
+                    "500 Internal Server Error",
+                    "text/plain",
+                    err.as_bytes(),
+                );
+            }
+        }
+        return;
+    }
+
     match capture_jpeg_data(max_width, quality, chroma_444) {
         Ok((c, used_q, used_sharp)) => {
             let ms = started.elapsed().as_millis();
@@ -1167,11 +1261,12 @@ mod win_key_hook {
     }
 
     static BG_WORKER_STARTED: AtomicBool = AtomicBool::new(false);
-    static BG_QUALITY_PRESET: AtomicU8 = AtomicU8::new(1); // 0=fast, 1=balanced (1080p 4:4:4), 2=ultra
+    static BG_QUALITY_PRESET: AtomicU8 = AtomicU8::new(3); // 0=fast, 1=balanced, 2=ultra, 3=auto adaptive
     static STREAM_CFG: OnceLock<std::sync::Mutex<Option<(String, String, String)>>> = OnceLock::new();
 
     pub fn set_stream_quality(preset: &str) {
         let code = match preset {
+            "auto" => 3u8,
             "ultra" => 2u8,
             "fast" => 0u8,
             _ => 1u8,
@@ -1210,6 +1305,9 @@ mod win_key_hook {
             let mut seq: u64 = 100_000;
             let mut bg_sent_count: u64 = 0;
             let mut fg_since: Option<std::time::Instant> = None;
+            let mut auto_tier: u8 = 2; // 0=(1600,q78,4:4:4), 1=(1920,q80,4:4:4), 2=(1920,q88,4:4:4)
+            let mut auto_good_streak: u8 = 0;
+            let mut auto_slow_streak: u8 = 0;
 
             loop {
                 let sharing = SHARING_ACTIVE.load(Ordering::Relaxed);
@@ -1313,9 +1411,14 @@ mod win_key_hook {
                         Ok(frame) => {
                             let preset = BG_QUALITY_PRESET.load(Ordering::Relaxed);
                             let candidates: &[(u32, u8, bool)] = match preset {
-                                2 => &[(1920, 88, true), (1600, 78, false), (1280, 72, false)],
-                                0 => &[(1440, 76, false), (1280, 72, false)],
-                                _ => &[(1920, 84, true), (1600, 78, false), (1280, 72, false)],
+                                2 => &[(1920, 90, true), (1600, 80, true), (1440, 78, true), (1280, 72, false)],
+                                0 => &[(1600, 80, true), (1440, 78, true), (1280, 72, false)],
+                                3 => match auto_tier {
+                                    0 => &[(1600, 78, true), (1440, 78, true), (1280, 72, false)],
+                                    1 => &[(1920, 80, true), (1600, 78, true), (1440, 78, true), (1280, 72, false)],
+                                    _ => &[(1920, 88, true), (1600, 80, true), (1440, 78, true), (1280, 72, false)],
+                                },
+                                _ => &[(1920, 86, true), (1600, 78, true), (1440, 78, true), (1280, 72, false)],
                             };
                             const MAX_RELAY_OUTER_BYTES: usize = 900_000;
                             let enc_started = std::time::Instant::now();
@@ -1366,16 +1469,35 @@ mod win_key_hook {
                                 let enc_ms = enc_started.elapsed().as_millis();
                                 let kb = (b64.len() / 1024).max(1);
                                 if let Some(ws) = ws_opt.as_mut() {
+                                    let send_started = std::time::Instant::now();
                                     if let Err(err) = ws.send(tungstenite::Message::Text(outer)) {
                                         diag(format!("[bg] Frame send failed: {err}"));
                                         sent_ok = false;
+                                        auto_tier = auto_tier.saturating_sub(1);
+                                        auto_good_streak = 0;
                                     } else {
+                                        let send_ms = send_started.elapsed().as_millis();
+                                        if send_ms > 450 {
+                                            auto_slow_streak = auto_slow_streak.saturating_add(1);
+                                            auto_good_streak = 0;
+                                            if auto_slow_streak >= 2 && auto_tier > 0 {
+                                                auto_tier -= 1;
+                                                auto_slow_streak = 0;
+                                            }
+                                        } else if send_ms < 220 {
+                                            auto_slow_streak = 0;
+                                            auto_good_streak = auto_good_streak.saturating_add(1);
+                                            if auto_good_streak >= 6 && auto_tier < 2 {
+                                                auto_tier += 1;
+                                                auto_good_streak = 0;
+                                            }
+                                        }
                                         seq = next_seq;
                                         last_jpeg = b64;
                                         bg_sent_count += 1;
                                         if bg_sent_count == 1 || bg_sent_count % 10 == 0 {
                                             diag(format!(
-                                                "[bg] sent frame #{bg_sent_count} seq={seq} {w}x{h} {kb}KB q={used_q} 4:4:4={used_sharp} enc={enc_ms}ms iconic={iconic} is_fg={is_fg}"
+                                                "[bg] sent frame #{bg_sent_count} seq={seq} {w}x{h} {kb}KB q={used_q} 4:4:4={used_sharp} enc={enc_ms}ms send={send_ms}ms tier={auto_tier} iconic={iconic} is_fg={is_fg}"
                                             ));
                                         }
                                     }

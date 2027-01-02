@@ -21,9 +21,38 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { RemoteFrame } from '../hooks/useRelayClient';
+import { RemoteFrame, TransportInfo } from '../hooks/useRelayClient';
 import { logDiag } from '../utils/diagLog';
 import { Device, SessionPermissions } from '../types';
+
+type QualityPreset = 'auto' | 'ultra' | 'balanced' | 'fast';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  const CHUNK = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.byteLength, i + CHUNK)));
+  }
+  return btoa(binary);
+}
+
+function fastFrameHash(bytes: Uint8Array): string {
+  const len = bytes.byteLength;
+  if (len === 0) return '0';
+  let h1 = 2166136261 >>> 0;
+  let h2 = 5381 >>> 0;
+  const step = Math.max(1, Math.floor(len / 96));
+  for (let i = 0; i < len; i += step) {
+    const b = bytes[i];
+    h1 = Math.imul(h1 ^ b, 16777619) >>> 0;
+    h2 = ((h2 << 5) + h2 + b) >>> 0;
+  }
+  // Include tail bytes too so small changes near end of frame are always caught
+  for (let i = Math.max(0, len - 16); i < len; i++) {
+    h1 = Math.imul(h1 ^ bytes[i], 16777619) >>> 0;
+  }
+  return `${len}:${h1.toString(16)}:${h2.toString(16)}`;
+}
 
 interface SessionOverlayProps {
   device: Device;
@@ -35,6 +64,11 @@ interface SessionOverlayProps {
   remoteFrame: RemoteFrame | null;
   sessionEndedMessage?: string | null;
   onSendControl: (payload: Record<string, unknown>) => boolean | void;
+  onSendBinaryFrame?: (
+    bytes: Uint8Array,
+    meta: { seq: number; w: number; h: number; fmt: 'jpeg' | 'png'; flags: number }
+  ) => boolean;
+  getTransportInfo?: () => TransportInfo;
   onTogglePermission: (key: keyof SessionPermissions) => void;
   onDisconnect: () => void;
 }
@@ -49,6 +83,8 @@ export function SessionOverlay({
   remoteFrame,
   sessionEndedMessage = null,
   onSendControl,
+  onSendBinaryFrame,
+  getTransportInfo,
   onTogglePermission,
   onDisconnect,
 }: SessionOverlayProps) {
@@ -65,12 +101,18 @@ export function SessionOverlay({
     moved: boolean;
   } | null>(null);
   const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
-  const [streamQuality, setStreamQuality] = useState<'ultra' | 'balanced' | 'fast'>(() => {
+  const [streamQuality, setStreamQuality] = useState<QualityPreset>(() => {
     const saved = localStorage.getItem('intekdesk_stream_quality');
-    return saved === 'ultra' || saved === 'balanced' || saved === 'fast' ? saved : 'balanced';
+    return saved === 'auto' || saved === 'ultra' || saved === 'balanced' || saved === 'fast'
+      ? saved
+      : 'auto';
   });
   const streamQualityRef = useRef(streamQuality);
   streamQualityRef.current = streamQuality;
+  const onSendBinaryFrameRef = useRef(onSendBinaryFrame);
+  onSendBinaryFrameRef.current = onSendBinaryFrame;
+  const getTransportInfoRef = useRef(getTransportInfo);
+  getTransportInfoRef.current = getTransportInfo;
   const [streamEndedReason, setStreamEndedReason] = useState<string | null>(null);
   const lastStreamActivityRef = useRef<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -157,13 +199,17 @@ export function SessionOverlay({
 
     if (hostMode === 'native') {
       let stopped = false;
-      let lastSentJpeg = '';
+      let lastMotionHash = '';
+      let lastMotionChangeAt = performance.now();
+      let pngSentForCurrent = false;
       let congestedStreak = 0;
+      let goodStreak = 0;
+      let autoTier = 2; // 0: 1600 q78 4:4:4 floor | 1: 1920 q82 4:4:4 | 2: 1920 q90 4:4:4 | 3: 2560 q94 4:4:4
       let nextSeq = 1;
       let lastAckedSeq = 0;
       let hasAck = false;
       let lastSentAt = 0;
-      let lastRttMs = 60;
+      let emaRttMs = 70;
       const heartbeatTimer = window.setInterval(() => {
         if (!stopped) {
           onSendControlRef.current({ kind: 'heartbeat' });
@@ -176,7 +222,8 @@ export function SessionOverlay({
           lastAckedSeq = seq;
           hasAck = true;
           if (lastSentAt > 0) {
-            lastRttMs = Math.max(20, performance.now() - lastSentAt);
+            const sample = Math.min(2500, Math.max(20, performance.now() - lastSentAt));
+            emaRttMs = emaRttMs * 0.65 + sample * 0.35;
           }
         }
       };
@@ -253,74 +300,245 @@ export function SessionOverlay({
 
           const started = performance.now();
           const qPreset = streamQualityRef.current;
-          let captureArgs =
-            nextSeq <= 2
-              ? { maxWidth: 1600, quality: 82, sharp: true }
-              : qPreset === 'ultra'
-              ? { maxWidth: 2560, quality: 92, sharp: true }
-              : qPreset === 'balanced'
-              ? { maxWidth: 1920, quality: 88, sharp: true }
-              : { maxWidth: 1600, quality: 80, sharp: false };
-          let finalCaptureArgs = captureArgs;
-          if (nextSeq > 2 && congestedStreak >= 4) {
-            finalCaptureArgs = { maxWidth: 1440, quality: 74, sharp: false };
-          } else if (nextSeq > 2 && (congestedStreak >= 2 || lastRttMs > 900)) {
-            finalCaptureArgs = { maxWidth: 1600, quality: 80, sharp: false };
+          const tInfo = getTransportInfoRef.current?.() ?? {
+            p2pOpen: false,
+            dcBuffered: 0,
+            wsBuffered: 0,
+            peerBin: false,
+            peerPng: false,
+          };
+          const useBinary = Boolean(tInfo.p2pOpen && tInfo.peerBin && onSendBinaryFrameRef.current);
+
+          // Step down quickly on real congestion; step up smoothly with hysteresis.
+          // Floor is ALWAYS >= 1600px (or 1440px relay emergency) with 4:4:4 chroma so text stays legible.
+          const heavyCongestion =
+            congestedStreak >= 2 ||
+            emaRttMs > 650 ||
+            (tInfo.p2pOpen && tInfo.dcBuffered > 1200_000) ||
+            (!tInfo.p2pOpen && tInfo.wsBuffered > 700_000);
+          if (qPreset === 'auto') {
+            if (heavyCongestion) {
+              goodStreak = 0;
+              if (autoTier > 0) {
+                autoTier -= 1;
+                logDiag('host', `auto step-down tier=${autoTier} rtt=${Math.round(emaRttMs)}ms cong=${congestedStreak} p2p=${tInfo.p2pOpen}`);
+              }
+            } else if (congestedStreak === 0 && (tInfo.p2pOpen ? tInfo.dcBuffered < 300_000 : tInfo.wsBuffered < 250_000)) {
+              const targetTier = tInfo.p2pOpen
+                ? emaRttMs < 150
+                  ? 3
+                  : emaRttMs < 320
+                  ? 2
+                  : emaRttMs < 600
+                  ? 1
+                  : 0
+                : emaRttMs < 280
+                ? 2
+                : emaRttMs < 600
+                ? 1
+                : 0;
+              if (autoTier < targetTier) {
+                goodStreak += 1;
+                if (goodStreak >= 8) {
+                  autoTier += 1;
+                  goodStreak = 0;
+                  logDiag('host', `auto step-up tier=${autoTier} rtt=${Math.round(emaRttMs)}ms p2p=${tInfo.p2pOpen}`);
+                }
+              } else {
+                goodStreak = 0;
+              }
+            }
           }
-          captureArgs.maxWidth = finalCaptureArgs.maxWidth;
-          captureArgs.quality = finalCaptureArgs.quality;
-          captureArgs.sharp = finalCaptureArgs.sharp;
+
+          let maxWidth = 1920;
+          let quality = 90;
+          let sharp = true;
+          let targetInterval = 65;
+
+          if (qPreset === 'auto') {
+            if (autoTier === 3) {
+              maxWidth = 2560;
+              quality = 94;
+              sharp = true;
+              targetInterval = 55;
+            } else if (autoTier === 2) {
+              maxWidth = 1920;
+              quality = 90;
+              sharp = true;
+              targetInterval = tInfo.p2pOpen ? 65 : 115;
+            } else if (autoTier === 1) {
+              maxWidth = 1920;
+              quality = 82;
+              sharp = true;
+              targetInterval = 95;
+            } else {
+              // Strict clarity floor: keep 4:4:4 chroma so colored text stays sharp & readable
+              maxWidth = !tInfo.p2pOpen && congestedStreak >= 4 ? 1440 : 1600;
+              quality = 78;
+              sharp = true;
+              targetInterval = 130;
+            }
+          } else if (qPreset === 'ultra') {
+            maxWidth = heavyCongestion ? 1920 : 2560;
+            quality = heavyCongestion ? 86 : 94;
+            sharp = true;
+            targetInterval = 60;
+          } else if (qPreset === 'balanced') {
+            maxWidth = heavyCongestion ? 1600 : 1920;
+            quality = heavyCongestion ? 80 : 90;
+            sharp = true;
+            targetInterval = 70;
+          } else {
+            maxWidth = 1600;
+            quality = 80;
+            sharp = true;
+            targetInterval = 75;
+          }
+
+          const idleForPng =
+            !pngSentForCurrent &&
+            Boolean(lastMotionHash) &&
+            performance.now() - lastMotionChangeAt >= 420 &&
+            useBinary &&
+            tInfo.peerPng &&
+            qPreset !== 'fast' &&
+            (qPreset !== 'auto' || autoTier >= 1) &&
+            emaRttMs < 480 &&
+            tInfo.dcBuffered < 400_000;
+
           let sentOk: boolean | void = true;
           try {
-            let frame: { w: number; h: number; jpeg: string } | undefined;
+            let binBytes: Uint8Array | null = null;
+            let frameW = 0;
+            let frameH = 0;
+            let frameFmt: 'jpeg' | 'png' = 'jpeg';
+            let legacyFrame: { w: number; h: number; jpeg: string } | undefined;
+
             if (frameServer) {
               const ac = new AbortController();
               const abortId = window.setTimeout(() => ac.abort(), 4000);
               try {
-                const res = await fetch(
-                  `${frameServer.url}/frame?t=${encodeURIComponent(frameServer.token)}&max_width=${captureArgs.maxWidth}&quality=${captureArgs.quality}&chroma=${captureArgs.sharp ? '444' : '420'}`,
-                  { cache: 'no-store', signal: ac.signal }
-                );
-                if (!res.ok) {
-                  throw new Error(`Frame server HTTP ${res.status}`);
+                if (idleForPng) {
+                  const res = await fetch(
+                    `${frameServer.url}/frame_bin?t=${encodeURIComponent(frameServer.token)}&max_width=${maxWidth}&fmt=png`,
+                    { cache: 'no-store', signal: ac.signal }
+                  );
+                  if (res.ok) {
+                    const ab = await res.arrayBuffer();
+                    binBytes = new Uint8Array(ab);
+                    frameW = Number(res.headers.get('X-Frame-W')) || maxWidth;
+                    frameH = Number(res.headers.get('X-Frame-H')) || 1080;
+                    frameFmt = 'png';
+                  }
+                } else {
+                  const res = await fetch(
+                    `${frameServer.url}/frame_bin?t=${encodeURIComponent(frameServer.token)}&max_width=${maxWidth}&quality=${quality}&chroma=${sharp ? '444' : '420'}&fmt=jpeg`,
+                    { cache: 'no-store', signal: ac.signal }
+                  );
+                  if (!res.ok) {
+                    throw new Error(`Frame server HTTP ${res.status}`);
+                  }
+                  const ab = await res.arrayBuffer();
+                  binBytes = new Uint8Array(ab);
+                  frameW = Number(res.headers.get('X-Frame-W')) || maxWidth;
+                  frameH = Number(res.headers.get('X-Frame-H')) || 1080;
+                  frameFmt = 'jpeg';
                 }
-                frame = (await res.json()) as { w: number; h: number; jpeg: string };
               } finally {
                 window.clearTimeout(abortId);
               }
             } else {
-              frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
+              legacyFrame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
                 'capture_screen_jpeg',
-                captureArgs
+                { maxWidth, quality, sharp }
               );
             }
+
             consecutiveErrors = 0;
-            if (!stopped && frame?.jpeg) {
-              if (frame.jpeg !== lastSentJpeg) {
+
+            if (!stopped && binBytes && binBytes.byteLength > 0) {
+              if (frameFmt === 'png') {
+                const seq = nextSeq;
+                sentOk = onSendBinaryFrameRef.current?.(binBytes, {
+                  seq,
+                  w: frameW,
+                  h: frameH,
+                  fmt: 'png',
+                  flags: 1 | 2, // lossless + full chroma
+                });
+                if (sentOk !== false) {
+                  pngSentForCurrent = true;
+                  nextSeq += 1;
+                  lastSentAt = performance.now();
+                  const kb = Math.max(1, Math.round(binBytes.byteLength / 1024));
+                  logDiag(
+                    'host',
+                    `png-settle #${seq} ${frameW}x${frameH} ${kb}KB rtt=${Math.round(emaRttMs)}ms tier=${autoTier}`
+                  );
+                  setHostStats((prev) => ({ sent: prev.sent + 1, lastKb: kb }));
+                }
+              } else {
+                const hash = fastFrameHash(binBytes);
+                if (hash !== lastMotionHash) {
+                  const seq = nextSeq;
+                  if (useBinary) {
+                    sentOk = onSendBinaryFrameRef.current?.(binBytes, {
+                      seq,
+                      w: frameW,
+                      h: frameH,
+                      fmt: 'jpeg',
+                      flags: sharp ? 2 : 0,
+                    });
+                  } else {
+                    const b64 = bytesToBase64(binBytes);
+                    sentOk = onSendControlRef.current({
+                      kind: 'frame',
+                      seq,
+                      w: frameW,
+                      h: frameH,
+                      jpeg: b64,
+                    });
+                  }
+                  if (sentOk !== false) {
+                    const kb = Math.max(1, Math.round(binBytes.byteLength / 1024));
+                    if (seq === 1 || seq % 25 === 0) {
+                      logDiag(
+                        'host',
+                        `frame #${seq} ${frameW}x${frameH} ${kb}KB bin=${useBinary} q=${quality} 4:4:4=${sharp} rtt=${Math.round(emaRttMs)}ms tier=${autoTier} preset=${qPreset}`
+                      );
+                    }
+                    nextSeq += 1;
+                    lastSentAt = performance.now();
+                    lastMotionHash = hash;
+                    lastMotionChangeAt = performance.now();
+                    pngSentForCurrent = false;
+                    congestedStreak = Math.max(0, congestedStreak - 1);
+                    setHostStats((prev) => ({ sent: prev.sent + 1, lastKb: kb }));
+                  } else {
+                    congestedStreak = Math.min(5, congestedStreak + 1);
+                  }
+                }
+              }
+            } else if (!stopped && legacyFrame?.jpeg) {
+              const hash = `${legacyFrame.jpeg.length}:${legacyFrame.jpeg.slice(0, 64)}:${legacyFrame.jpeg.slice(-64)}`;
+              if (hash !== lastMotionHash) {
                 const seq = nextSeq;
                 sentOk = onSendControlRef.current({
                   kind: 'frame',
                   seq,
-                  w: frame.w,
-                  h: frame.h,
-                  jpeg: frame.jpeg,
+                  w: legacyFrame.w,
+                  h: legacyFrame.h,
+                  jpeg: legacyFrame.jpeg,
                 });
                 if (sentOk !== false) {
-                  const kb = Math.max(1, Math.round(frame.jpeg.length / 1024));
-                  if (seq === 1 || seq % 25 === 0) {
-                    logDiag(
-                      'host',
-                      `frame #${seq} ${frame.w}x${frame.h} ${kb}KB q=${captureArgs.quality} 4:4:4=${captureArgs.sharp} rtt=${Math.round(lastRttMs)}ms preset=${qPreset}`
-                    );
-                  }
+                  const kb = Math.max(1, Math.round(legacyFrame.jpeg.length / 1024));
                   nextSeq += 1;
                   lastSentAt = performance.now();
-                  lastSentJpeg = frame.jpeg;
+                  lastMotionHash = hash;
+                  lastMotionChangeAt = performance.now();
+                  pngSentForCurrent = false;
                   congestedStreak = Math.max(0, congestedStreak - 1);
-                  setHostStats((prev) => ({
-                    sent: prev.sent + 1,
-                    lastKb: kb,
-                  }));
+                  setHostStats((prev) => ({ sent: prev.sent + 1, lastKb: kb }));
                 } else {
                   congestedStreak = Math.min(5, congestedStreak + 1);
                 }
@@ -345,8 +563,7 @@ export function SessionOverlay({
             }
           }
           const elapsed = performance.now() - started;
-          const targetInterval = sentOk === false ? 150 : 80;
-          const waitMs = Math.max(16, targetInterval - elapsed);
+          const waitMs = Math.max(16, (sentOk === false ? 140 : targetInterval) - elapsed);
           await sleepUnthrottled(waitMs);
         }
       };
@@ -439,14 +656,21 @@ export function SessionOverlay({
       }
       drawingBusyRef.current = { busy: true, startedAt: performance.now() };
       try {
-        const commaIdx = frame.dataUrl.indexOf(',');
-        const b64 = commaIdx >= 0 ? frame.dataUrl.slice(commaIdx + 1) : frame.dataUrl;
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) {
-          bytes[i] = bin.charCodeAt(i);
+        let blob: Blob;
+        if (frame.blob) {
+          blob = frame.blob;
+        } else if (frame.dataUrl) {
+          const commaIdx = frame.dataUrl.indexOf(',');
+          const b64 = commaIdx >= 0 ? frame.dataUrl.slice(commaIdx + 1) : frame.dataUrl;
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) {
+            bytes[i] = bin.charCodeAt(i);
+          }
+          blob = new Blob([bytes], { type: 'image/jpeg' });
+        } else {
+          throw new Error('empty frame');
         }
-        const blob = new Blob([bytes], { type: 'image/jpeg' });
         const bitmap = await createImageBitmap(blob);
         if (!unmountedRef.current && canvasRef.current) {
           const c = canvasRef.current;
@@ -624,12 +848,18 @@ export function SessionOverlay({
       ? 'android'
       : 'windows';
     const name = localStorage.getItem('intekdesk_my_name')?.trim() || '';
-    onSendControlRef.current({ kind: 'device_info', platform, name });
+    const infoPayload = {
+      kind: 'device_info',
+      platform,
+      name,
+      caps: { bin: true, png: true },
+    };
+    onSendControlRef.current(infoPayload);
     const t = window.setTimeout(() => {
-      onSendControlRef.current({ kind: 'device_info', platform, name });
+      onSendControlRef.current(infoPayload);
     }, 1200);
     return () => window.clearTimeout(t);
-  }, [device.id]);
+  }, [device.id, p2pConnected]);
 
   useEffect(() => {
     if (role !== 'viewer') return;
@@ -770,10 +1000,10 @@ export function SessionOverlay({
     <div className="fixed inset-0 z-40 flex flex-col bg-obsidian">
       {/* Floating Telemetry HUD Pill (Draggable) */}
       <div
-        className={`pointer-events-none fixed left-0 right-0 z-50 flex justify-center px-4 ${isFullscreen ? 'top-2' : 'top-4'}`}
+        className="pointer-events-none fixed left-0 right-0 top-2 z-50 flex justify-center px-4"
         style={{ transform: `translate(${hudOffset.x}px, ${hudOffset.y}px)` }}
       >
-        {isFullscreen && !toolbarExpanded ? (
+        {!toolbarExpanded ? (
           <button
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -849,9 +1079,11 @@ export function SessionOverlay({
             {formatDuration(elapsedSeconds)}
           </span>
           <span
-            className="font-mono text-cyanGlow"
+            className={`font-mono ${remoteFrame?.lossless ? 'text-emerald-300' : 'text-cyanGlow'}`}
             title={
-              remoteFrame ? `Stream resolution: ${remoteFrame.width}×${remoteFrame.height}` : undefined
+              remoteFrame
+                ? `Stream: ${remoteFrame.width}×${remoteFrame.height} · ${remoteFrame.fmt === 'png' ? 'Lossless PNG' : 'JPEG 4:4:4'}`
+                : undefined
             }
           >
             {role === 'host'
@@ -868,6 +1100,9 @@ export function SessionOverlay({
                       : remoteFrame.height >= 850 || remoteFrame.width >= 1500
                       ? '900p'
                       : '720p';
+                  if (remoteFrame.lossless) {
+                    return `${resTag} · Lossless`;
+                  }
                   return remoteFrame.fps >= 3 ? `${remoteFrame.fps} FPS · ${resTag}` : `Live · ${resTag}`;
                 })()
               : 'Connecting…'}
@@ -1005,16 +1240,14 @@ export function SessionOverlay({
             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             <span>{isFullscreen ? 'Exit' : 'Fullscreen'}</span>
           </button>
-          {isFullscreen && (
-            <button
-              onClick={() => setToolbarExpanded(false)}
-              title="Collapse toolbar"
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-            >
-              <ChevronUp className="h-3.5 w-3.5" />
-              <span>Hide</span>
-            </button>
-          )}
+          <button
+            onClick={() => setToolbarExpanded(false)}
+            title="Collapse toolbar for max screen sharpness"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <ChevronUp className="h-3.5 w-3.5" />
+            <span>Hide</span>
+          </button>
           <button
             onClick={() => {
               onSendControlRef.current({ kind: 'stream_stopped' });
@@ -1033,11 +1266,11 @@ export function SessionOverlay({
       </div>
 
       {/* Live Remote Viewport */}
-      <div className={`relative flex flex-1 items-center justify-center overflow-hidden ${isFullscreen ? 'p-0' : 'p-1 pt-14'}`}>
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-0">
         <div
           className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-obsidian ${
-            isFullscreen ? '' : 'rounded-xl border border-white/10 shadow-2xl'
-          } ${permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''}`}
+            permissions.privacyCurtain ? 'ring-2 ring-violetGlow/50' : ''
+          }`}
         >
           {(sessionEndedMessage || streamEndedReason) ? (
             <div className="flex h-full w-full items-center justify-center p-6">
@@ -1291,12 +1524,13 @@ export function SessionOverlay({
             </div>
             <div className="mb-3 rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs">
               <div className="mb-1.5 text-[11px] font-medium text-slate-300">Stream Quality</div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {(
                   [
-                    ['ultra', 'Ultra HD', 'q92 · 4:4:4'],
-                    ['balanced', '1080p', 'q88 · 4:4:4'],
-                    ['fast', 'Fast', 'q80 · 900p'],
+                    ['auto', 'Auto', 'Adaptive · always crisp'],
+                    ['ultra', 'Ultra HD', 'q94 · 4:4:4 · PNG'],
+                    ['balanced', '1080p', 'q90 · 4:4:4 · PNG'],
+                    ['fast', 'Smooth', '900p · 4:4:4'],
                   ] as const
                 ).map(([q, label, hint]) => (
                   <button

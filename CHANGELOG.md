@@ -2,6 +2,14 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.98] - 2027-01-02
+
+### Added & Improved
+- **Adaptive Quality (`Auto` default, hard sharpness floor):** Automatically adjusts resolution, JPEG quality, and frame pacing based on real smoothed RTT, P2P/relay transport, and buffer backpressure (`2560/q94/4:4:4` → `1920/q90/4:4:4` → `1920/q82/4:4:4` → floor `1600/q78/4:4:4`, or `1440/q78/4:4:4` emergency on relay). Steps down immediately on congestion and steps up smoothly with hysteresis; always keeps `4:4:4` chroma so text never turns muddy.
+- **Auto Lossless PNG Settle Frame:** Adds `encode_frame_png` (`png 0.18` / `fdeflate`, RGB) and sends one lossless PNG frame `420 ms` after motion stops on P2P Direct so static text is pixel-for-pixel sharp with zero JPEG ringing (`1080p · Lossless` HUD badge).
+- **Raw Binary P2P Transport (`IDF1`):** Adds `/frame_bin` loopback endpoint and 16-byte-header raw binary WebRTC DataChannel framing (`ArrayBuffer` → `Blob` → `createImageBitmap`, zero base64 / `atob()` overhead) with automatic capability negotiation (`caps: { bin, png }`) and full legacy JSON fallback for older peers/relay/Android.
+- **Full-Bleed Windowed Viewport:** Removes the dead `pt-14` black top strip in windowed mode and enables the collapsible `Tools` pill outside fullscreen for sharper, larger pixels.
+
 ## [v0.2.97] - 2027-01-02
 
 ### Improved

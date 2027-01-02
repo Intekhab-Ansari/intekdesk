@@ -280,6 +280,8 @@ export default function App() {
     respondToIncoming,
     sendSessionEnd,
     sendRelayControl,
+    sendBinaryFrame,
+    getTransportInfo,
     clearOutgoingState,
   } = useRelayClient(
     myDeviceId,
@@ -1103,6 +1105,8 @@ cargo run -p intekdesk-server --release`}
           remoteFrame={remoteFrame}
           sessionEndedMessage={sessionEndedMessage}
           onSendControl={(payload) => sendRelayControl(activeDevice.id, payload)}
+          onSendBinaryFrame={(bytes, meta) => sendBinaryFrame(activeDevice.id, bytes, meta)}
+          getTransportInfo={() => getTransportInfo(activeDevice.id)}
           onTogglePermission={handleTogglePermission}
           onDisconnect={() => {
             sendSessionEnd(activeDevice.id);

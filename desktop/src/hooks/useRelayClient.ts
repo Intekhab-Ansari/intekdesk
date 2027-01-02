@@ -16,12 +16,30 @@ export interface OutgoingConnectState {
 }
 
 export interface RemoteFrame {
-  dataUrl: string;
+  dataUrl?: string;
+  blob?: Blob;
+  fmt?: 'jpeg' | 'png';
+  sharp?: boolean;
+  lossless?: boolean;
   width: number;
   height: number;
   fps: number;
   seq?: number;
 }
+
+export interface TransportInfo {
+  p2pOpen: boolean;
+  dcBuffered: number;
+  wsBuffered: number;
+  peerBin: boolean;
+  peerPng: boolean;
+}
+
+const BIN_FRAME_HEADER_BYTES = 16;
+const BIN_MAGIC_0 = 0x49; // I
+const BIN_MAGIC_1 = 0x44; // D
+const BIN_MAGIC_2 = 0x46; // F
+const BIN_MAGIC_3 = 0x31; // 1
 
 export const RELAY_WS_STORAGE_KEY = 'intekdesk_relay_ws';
 export const DEFAULT_RELAY_WS_URL = 'wss://intekdesk-relay.ansariintekhab47.workers.dev';
@@ -107,8 +125,123 @@ export function useRelayClient(
       }
       p2pRef.current = null;
     }
+    peerCapsRef.current = { bin: false, png: false };
     setP2pConnected(false);
   }, []);
+
+  const peerCapsRef = useRef<{ bin: boolean; png: boolean }>({ bin: false, png: false });
+  const binChunkBufRef = useRef<
+    Map<
+      number,
+      {
+        parts: Array<Uint8Array | null>;
+        received: number;
+        total: number;
+        w: number;
+        h: number;
+        fmt: number;
+        flags: number;
+      }
+    >
+  >(new Map());
+
+  const handleIncomingBinaryFrame = useCallback(
+    (fromId: string, buf: ArrayBuffer) => {
+      if (buf.byteLength <= BIN_FRAME_HEADER_BYTES) return;
+      const view = new DataView(buf);
+      if (
+        view.getUint8(0) !== BIN_MAGIC_0 ||
+        view.getUint8(1) !== BIN_MAGIC_1 ||
+        view.getUint8(2) !== BIN_MAGIC_2 ||
+        view.getUint8(3) !== BIN_MAGIC_3
+      ) {
+        return;
+      }
+      const seq = view.getUint32(4, true);
+      const w = view.getUint16(8, true);
+      const h = view.getUint16(10, true);
+      const fmt = view.getUint8(12);
+      const idx = view.getUint8(13);
+      const total = view.getUint8(14);
+      const flags = view.getUint8(15);
+      if (total === 0 || idx >= total || total > 250) return;
+
+      const slice = new Uint8Array(buf.slice(BIN_FRAME_HEADER_BYTES));
+      const deliver = (parts: Array<Uint8Array | null>) => {
+        if (outgoingStateRef.current?.status === 'waiting') {
+          setOutgoingState(null);
+          onAcceptedRef.current(String(fromId || outgoingStateRef.current.targetId), 'viewer');
+        }
+        let totalLen = 0;
+        for (const part of parts) {
+          if (!part) return;
+          totalLen += part.byteLength;
+        }
+        const merged = new Uint8Array(totalLen);
+        let offset = 0;
+        for (const part of parts) {
+          if (!part) return;
+          merged.set(part, offset);
+          offset += part.byteLength;
+        }
+        const isPng = fmt === 1;
+        const blob = new Blob([merged], { type: isPng ? 'image/png' : 'image/jpeg' });
+        const stats = frameStatsRef.current;
+        if (!isPng) {
+          stats.count += 1;
+          const now = Date.now();
+          if (now - stats.lastTs >= 1000) {
+            stats.fps = Math.round((stats.count * 1000) / (now - stats.lastTs));
+            stats.count = 0;
+            stats.lastTs = now;
+          }
+        }
+        setRemoteFrame({
+          blob,
+          fmt: isPng ? 'png' : 'jpeg',
+          sharp: isPng || (flags & 2) !== 0,
+          lossless: isPng || (flags & 1) !== 0,
+          width: w || 1920,
+          height: h || 1080,
+          fps: stats.fps || 10,
+          seq,
+        });
+      };
+
+      if (total === 1) {
+        deliver([slice]);
+        return;
+      }
+
+      const map = binChunkBufRef.current;
+      let entry = map.get(seq);
+      if (!entry) {
+        entry = {
+          parts: new Array(total).fill(null),
+          received: 0,
+          total,
+          w,
+          h,
+          fmt,
+          flags,
+        };
+        map.set(seq, entry);
+        if (map.size > 8) {
+          const oldest = map.keys().next().value;
+          if (oldest !== undefined) map.delete(oldest);
+        }
+      }
+      if (!entry.parts[idx]) {
+        entry.parts[idx] = slice;
+        entry.received += 1;
+      }
+      if (entry.received === entry.total) {
+        map.delete(seq);
+        deliver(entry.parts);
+      }
+    },
+    []
+  );
 
   const handleIncomingPayload = useCallback(
     (fromId: string, p: Record<string, unknown>) => {
@@ -127,6 +260,9 @@ export function useRelayClient(
         }
         setRemoteFrame({
           dataUrl: `data:image/jpeg;base64,${p.jpeg}`,
+          fmt: 'jpeg',
+          sharp: true,
+          lossless: false,
           width: Number(p.w) || 540,
           height: Number(p.h) || 1200,
           fps: stats.fps || 10,
@@ -139,6 +275,13 @@ export function useRelayClient(
       } else if (p.kind === 'stream_stopped') {
         window.dispatchEvent(new CustomEvent('intekdesk-stream-stopped'));
       } else if (p.kind === 'device_info') {
+        const caps = p.caps as { bin?: boolean; png?: boolean } | undefined;
+        if (caps && typeof caps === 'object') {
+          peerCapsRef.current = {
+            bin: Boolean(caps.bin),
+            png: Boolean(caps.png),
+          };
+        }
         window.dispatchEvent(
           new CustomEvent('intekdesk-peer-info', {
             detail: {
@@ -186,6 +329,7 @@ export function useRelayClient(
 
   const wireDataChannel = useCallback(
     (dc: RTCDataChannel, peerId: string) => {
+      dc.binaryType = 'arraybuffer';
       dc.onopen = () => {
         logDiag('p2p', `DC open label=${dc.label} peer=${peerId}`);
         const cur = p2pRef.current;
@@ -209,6 +353,10 @@ export function useRelayClient(
         }
       };
       dc.onmessage = (ev) => {
+        if (ev.data instanceof ArrayBuffer) {
+          handleIncomingBinaryFrame(peerId, ev.data);
+          return;
+        }
         try {
           const p = JSON.parse(String(ev.data)) as Record<string, unknown>;
           if (p.kind === 'chunk' && typeof p.id === 'number' && typeof p.idx === 'number' && typeof p.total === 'number' && typeof p.data === 'string') {
@@ -239,7 +387,7 @@ export function useRelayClient(
         }
       };
     },
-    [handleIncomingPayload]
+    [handleIncomingBinaryFrame, handleIncomingPayload]
   );
 
   const createPeerConnection = useCallback(
@@ -658,6 +806,74 @@ export function useRelayClient(
     [myDeviceId, sendJson]
   );
 
+  const getTransportInfo = useCallback(
+    (peerId: string): TransportInfo => {
+      const p2p = p2pRef.current;
+      const normPeer = peerId.replace(/[-\s]/g, '');
+      const videoDc = p2p && p2p.peerId === normPeer ? p2p.videoDc : null;
+      const p2pOpen = Boolean(videoDc && videoDc.readyState === 'open');
+      const ws = wsRef.current;
+      return {
+        p2pOpen,
+        dcBuffered: p2pOpen && videoDc ? videoDc.bufferedAmount : 0,
+        wsBuffered: ws && ws.readyState === WebSocket.OPEN ? ws.bufferedAmount : 0,
+        peerBin: peerCapsRef.current.bin,
+        peerPng: peerCapsRef.current.png,
+      };
+    },
+    []
+  );
+
+  const sendBinaryFrame = useCallback(
+    (
+      peerId: string,
+      bytes: Uint8Array,
+      meta: { seq: number; w: number; h: number; fmt: 'jpeg' | 'png'; flags: number }
+    ): boolean => {
+      const p2p = p2pRef.current;
+      const normPeer = peerId.replace(/[-\s]/g, '');
+      if (!p2p || p2p.peerId !== normPeer) return false;
+      const dc = p2p.videoDc;
+      if (!dc || dc.readyState !== 'open') return false;
+      if (dc.bufferedAmount > 2048 * 1024) return false;
+      const CHUNK_SIZE = 32000;
+      const total = Math.ceil(bytes.byteLength / CHUNK_SIZE);
+      if (total <= 0 || total > 250) return false;
+      try {
+        const fmtByte = meta.fmt === 'png' ? 1 : 0;
+        for (let idx = 0; idx < total; idx++) {
+          const start = idx * CHUNK_SIZE;
+          const end = Math.min(bytes.byteLength, start + CHUNK_SIZE);
+          const chunkLen = end - start;
+          const pkt = new Uint8Array(BIN_FRAME_HEADER_BYTES + chunkLen);
+          pkt[0] = BIN_MAGIC_0;
+          pkt[1] = BIN_MAGIC_1;
+          pkt[2] = BIN_MAGIC_2;
+          pkt[3] = BIN_MAGIC_3;
+          const view = new DataView(pkt.buffer);
+          view.setUint32(4, meta.seq >>> 0, true);
+          view.setUint16(8, meta.w & 0xffff, true);
+          view.setUint16(10, meta.h & 0xffff, true);
+          pkt[12] = fmtByte;
+          pkt[13] = idx;
+          pkt[14] = total;
+          pkt[15] = meta.flags & 0xff;
+          pkt.set(bytes.subarray(start, end), BIN_FRAME_HEADER_BYTES);
+          dc.send(pkt);
+        }
+        return true;
+      } catch {
+        try {
+          dc.close();
+        } catch {
+          // ignore
+        }
+        return false;
+      }
+    },
+    []
+  );
+
   const clearOutgoingState = useCallback(() => {
     setOutgoingState(null);
   }, []);
@@ -674,6 +890,8 @@ export function useRelayClient(
     respondToIncoming,
     sendSessionEnd,
     sendRelayControl,
+    sendBinaryFrame,
+    getTransportInfo,
     clearOutgoingState,
   };
 }
