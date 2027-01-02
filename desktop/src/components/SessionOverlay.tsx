@@ -221,6 +221,20 @@ export function SessionOverlay({
         });
 
       const loop = async () => {
+        let frameServer: { url: string; token: string } | null = null;
+        try {
+          const info = await tauri?.invoke?.<{ url: string; token: string } | null>(
+            'get_frame_server_info'
+          );
+          if (info?.url && info?.token) {
+            frameServer = info;
+            logDiag('host', `Using loopback frame server ${info.url}`);
+          }
+        } catch {
+          frameServer = null;
+        }
+        let consecutiveErrors = 0;
+
         while (!stopped) {
           if (document.hidden) {
             await sleepUnthrottled(250);
@@ -251,10 +265,29 @@ export function SessionOverlay({
           }
           let sentOk: boolean | void = true;
           try {
-            const frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
-              'capture_screen_jpeg',
-              captureArgs
-            );
+            let frame: { w: number; h: number; jpeg: string } | undefined;
+            if (frameServer) {
+              const ac = new AbortController();
+              const abortId = window.setTimeout(() => ac.abort(), 4000);
+              try {
+                const res = await fetch(
+                  `${frameServer.url}/frame?t=${encodeURIComponent(frameServer.token)}&max_width=${captureArgs.maxWidth}&quality=${captureArgs.quality}`,
+                  { cache: 'no-store', signal: ac.signal }
+                );
+                if (!res.ok) {
+                  throw new Error(`Frame server HTTP ${res.status}`);
+                }
+                frame = (await res.json()) as { w: number; h: number; jpeg: string };
+              } finally {
+                window.clearTimeout(abortId);
+              }
+            } else {
+              frame = await tauri?.invoke?.<{ w: number; h: number; jpeg: string }>(
+                'capture_screen_jpeg',
+                captureArgs
+              );
+            }
+            consecutiveErrors = 0;
             if (!stopped && frame?.jpeg) {
               if (frame.jpeg !== lastSentJpeg) {
                 const seq = nextSeq;
@@ -281,11 +314,20 @@ export function SessionOverlay({
             }
           } catch (err) {
             if (!stopped) {
+              consecutiveErrors += 1;
               const msg = err instanceof Error ? err.message : String(err);
-              logDiag('host', `capture_screen_jpeg error: ${msg}`);
-              setHostError(msg);
-              setHostSharing(false);
-              break;
+              logDiag('host', `capture error #${consecutiveErrors}: ${msg}`);
+              if (frameServer && consecutiveErrors >= 3) {
+                logDiag('host', 'Disabling loopback frame server; falling back to IPC');
+                frameServer = null;
+                consecutiveErrors = 0;
+              } else if (!frameServer && consecutiveErrors >= 5) {
+                setHostError(msg);
+                setHostSharing(false);
+                break;
+              }
+              await sleepUnthrottled(150);
+              continue;
             }
           }
           const elapsed = performance.now() - started;

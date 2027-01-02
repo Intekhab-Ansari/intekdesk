@@ -63,28 +63,227 @@ fn lock_local_device() -> Result<(), String> {
     lock_workstation().map_err(|e| e.to_string())
 }
 
+static CAPTURE_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+
+pub(crate) fn capture_primary_screen_locked() -> Result<intekdesk_core::CapturedFrame, String> {
+    let lock = CAPTURE_LOCK.get_or_init(|| std::sync::Mutex::new(()));
+    let _guard = lock.lock().map_err(|_| "Capture lock poisoned".to_string())?;
+    capture_primary_screen().map_err(|e| e.to_string())
+}
+
+fn capture_jpeg_data(max_width: Option<u32>, quality: Option<u8>) -> Result<CapturedJpeg, String> {
+    let frame = capture_primary_screen_locked()?;
+    let max_w = max_width.unwrap_or(1920).max(320);
+    let out_frame = downscale_bgra(&frame, max_w);
+    let w = out_frame.width;
+    let h = out_frame.height;
+
+    let mut jpg = Vec::with_capacity((w * h / 8) as usize);
+    let encoder = jpeg_encoder::Encoder::new(&mut jpg, quality.unwrap_or(90));
+    encoder
+        .encode(&out_frame.bgra, w as u16, h as u16, jpeg_encoder::ColorType::Bgra)
+        .map_err(|e| format!("JPEG encode failed: {e}"))?;
+
+    Ok(CapturedJpeg {
+        w,
+        h,
+        jpeg: encode_base64(&jpg),
+    })
+}
+
+#[derive(Clone, Serialize)]
+struct FrameServerInfo {
+    url: String,
+    token: String,
+}
+
+static FRAME_SERVER: std::sync::OnceLock<FrameServerInfo> = std::sync::OnceLock::new();
+
+fn generate_frame_token() -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    let mut h1 = RandomState::new().build_hasher();
+    h1.write_u32(std::process::id());
+    if let Ok(d) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        h1.write_u128(d.as_nanos());
+    }
+    let a = h1.finish();
+    let mut h2 = RandomState::new().build_hasher();
+    h2.write_u64(a.rotate_left(17));
+    let b = h2.finish();
+    format!("{a:016x}{b:016x}")
+}
+
+fn parse_query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == key {
+                return Some(v);
+            }
+        }
+    }
+    None
+}
+
+fn write_http_response(
+    stream: &mut std::net::TcpStream,
+    status: &str,
+    content_type: &str,
+    body: &[u8],
+) {
+    use std::io::Write;
+    let header = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    if !body.is_empty() {
+        let _ = stream.write_all(body);
+    }
+    let _ = stream.flush();
+}
+
+fn handle_frame_http_client(mut stream: std::net::TcpStream, token: &str) {
+    use std::io::Read;
+    let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
+    let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(5)));
+
+    let mut buf = [0u8; 4096];
+    let mut total = 0usize;
+    while total < buf.len() {
+        match stream.read(&mut buf[total..]) {
+            Ok(0) => break,
+            Ok(n) => {
+                total += n;
+                if buf[..total].windows(4).any(|w| w == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            Err(_) => return,
+        }
+    }
+    if total == 0 {
+        return;
+    }
+    let req = String::from_utf8_lossy(&buf[..total]);
+    let Some(first_line) = req.lines().next() else {
+        return;
+    };
+    let mut parts = first_line.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let target = parts.next().unwrap_or("");
+
+    if method == "OPTIONS" {
+        write_http_response(&mut stream, "204 No Content", "text/plain", b"");
+        return;
+    }
+    if method != "GET" {
+        write_http_response(&mut stream, "405 Method Not Allowed", "text/plain", b"");
+        return;
+    }
+
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    if path != "/frame" {
+        write_http_response(&mut stream, "404 Not Found", "text/plain", b"");
+        return;
+    }
+    if parse_query_param(query, "t") != Some(token) {
+        write_http_response(&mut stream, "403 Forbidden", "text/plain", b"");
+        return;
+    }
+
+    let max_width = parse_query_param(query, "max_width").and_then(|v| v.parse::<u32>().ok());
+    let quality = parse_query_param(query, "quality").and_then(|v| v.parse::<u8>().ok());
+    let started = std::time::Instant::now();
+    match capture_jpeg_data(max_width, quality) {
+        Ok(c) => {
+            let ms = started.elapsed().as_millis();
+            if ms > 450 {
+                log_line(format!(
+                    "[frame-http] slow {ms}ms {}x{} {}KB",
+                    c.w,
+                    c.h,
+                    c.jpeg.len() / 1024
+                ));
+            }
+            match serde_json::to_vec(&c) {
+                Ok(json) => write_http_response(&mut stream, "200 OK", "application/json", &json),
+                Err(err) => {
+                    log_line(format!("[frame-http] JSON error: {err}"));
+                    write_http_response(
+                        &mut stream,
+                        "500 Internal Server Error",
+                        "text/plain",
+                        b"serialize error",
+                    );
+                }
+            }
+        }
+        Err(err) => {
+            log_line(format!("[frame-http] ERROR: {err}"));
+            write_http_response(
+                &mut stream,
+                "500 Internal Server Error",
+                "text/plain",
+                err.as_bytes(),
+            );
+        }
+    }
+}
+
+fn ensure_frame_server() -> Option<FrameServerInfo> {
+    if let Some(info) = FRAME_SERVER.get() {
+        return Some(info.clone());
+    }
+    let listener = match std::net::TcpListener::bind("127.0.0.1:0") {
+        Ok(l) => l,
+        Err(err) => {
+            log_line(format!("[frame-http] bind failed: {err}"));
+            return None;
+        }
+    };
+    let port = match listener.local_addr() {
+        Ok(addr) => addr.port(),
+        Err(err) => {
+            log_line(format!("[frame-http] local_addr failed: {err}"));
+            return None;
+        }
+    };
+    let token = generate_frame_token();
+    let info = FrameServerInfo {
+        url: format!("http://127.0.0.1:{port}"),
+        token: token.clone(),
+    };
+    if FRAME_SERVER.set(info.clone()).is_err() {
+        return FRAME_SERVER.get().cloned();
+    }
+    log_line(format!("[frame-http] listening on http://127.0.0.1:{port}"));
+    std::thread::spawn(move || {
+        for incoming in listener.incoming() {
+            match incoming {
+                Ok(stream) => {
+                    let tok = token.clone();
+                    std::thread::spawn(move || handle_frame_http_client(stream, &tok));
+                }
+                Err(_) => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            }
+        }
+    });
+    Some(info)
+}
+
+#[tauri::command]
+async fn get_frame_server_info() -> Option<FrameServerInfo> {
+    ensure_frame_server()
+}
+
 #[tauri::command]
 async fn capture_screen_jpeg(max_width: Option<u32>, quality: Option<u8>) -> Result<CapturedJpeg, String> {
     let started = std::time::Instant::now();
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        let frame = capture_primary_screen().map_err(|e| e.to_string())?;
-        let max_w = max_width.unwrap_or(1920).max(320);
-        let out_frame = downscale_bgra(&frame, max_w);
-        let w = out_frame.width;
-        let h = out_frame.height;
-
-        let mut jpg = Vec::with_capacity((w * h / 8) as usize);
-        let encoder = jpeg_encoder::Encoder::new(&mut jpg, quality.unwrap_or(90));
-        encoder
-            .encode(&out_frame.bgra, w as u16, h as u16, jpeg_encoder::ColorType::Bgra)
-            .map_err(|e| format!("JPEG encode failed: {e}"))?;
-
-        Ok(CapturedJpeg {
-            w,
-            h,
-            jpeg: encode_base64(&jpg),
-        })
-    })
+    let res = tauri::async_runtime::spawn_blocking(move || capture_jpeg_data(max_width, quality))
     .await
     .map_err(|e| format!("Capture task failed: {e}"))?;
     match &res {
@@ -279,6 +478,11 @@ mod win_key_hook {
     const WM_ACTIVATEAPP: u32 = 0x001C;
     const WA_INACTIVE: usize = 0;
     const WM_SYSCOMMAND: u32 = 0x0112;
+    const WM_NCLBUTTONDOWN: u32 = 0x00A1;
+    const WM_ENTERMENULOOP: u32 = 0x0211;
+    const WM_EXITMENULOOP: u32 = 0x0212;
+    const WM_ENTERSIZEMOVE: u32 = 0x0231;
+    const WM_EXITSIZEMOVE: u32 = 0x0232;
     const SC_MINIMIZE: usize = 0xF020;
     const SC_RESTORE: usize = 0xF120;
     const HWND_TOP: isize = 0;
@@ -578,6 +782,28 @@ mod win_key_hook {
             diag("[sub] Host minimized (WS_MINIMIZE) — Rust background sender taking over".to_string());
         } else if u_msg == WM_SIZE && w_param == 0 && SHARING_ACTIVE.load(Ordering::Relaxed) {
             diag("[sub] Host restored (SIZE_RESTORED)".to_string());
+        } else if SHARING_ACTIVE.load(Ordering::Relaxed) {
+            match u_msg {
+                WM_NCLBUTTONDOWN if matches!(w_param, 2 | 8 | 9 | 20) => {
+                    diag(format!("[sub] WM_NCLBUTTONDOWN ht={w_param} hwnd={hwnd}"));
+                }
+                WM_SYSCOMMAND => {
+                    diag(format!("[sub] WM_SYSCOMMAND cmd=0x{:X} hwnd={hwnd}", w_param & 0xFFF0));
+                }
+                WM_ENTERSIZEMOVE => {
+                    diag("[sub] WM_ENTERSIZEMOVE".to_string());
+                }
+                WM_EXITSIZEMOVE => {
+                    diag("[sub] WM_EXITSIZEMOVE".to_string());
+                }
+                WM_ENTERMENULOOP => {
+                    diag(format!("[sub] WM_ENTERMENULOOP popup={w_param}"));
+                }
+                WM_EXITMENULOOP => {
+                    diag(format!("[sub] WM_EXITMENULOOP popup={w_param}"));
+                }
+                _ => {}
+            }
         }
         DefSubclassProc(hwnd, u_msg, w_param, l_param)
     }
@@ -893,7 +1119,7 @@ mod win_key_hook {
                 }
 
                 if sent_ok {
-                    match crate::capture_primary_screen() {
+                    match crate::capture_primary_screen_locked() {
                         Ok(frame) => {
                             let out = crate::downscale_bgra(&frame, 1280);
                             let mut jpg = Vec::with_capacity((out.width * out.height / 10) as usize);
@@ -1179,11 +1405,13 @@ fn main() {
             win_key_hook::init_on_main_thread(app.handle());
             #[cfg(not(windows))]
             let _ = app;
+            let _ = ensure_frame_server();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_local_device_info,
             lock_local_device,
+            get_frame_server_info,
             capture_screen_jpeg,
             inject_remote_input,
             get_app_version,
