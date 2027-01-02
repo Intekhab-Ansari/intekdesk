@@ -307,6 +307,66 @@ fn log_line(msg: String) {
     let _ = msg;
 }
 
+struct QueuedInput {
+    kind: String,
+    nx: Option<f32>,
+    ny: Option<f32>,
+    button: Option<u8>,
+    dx: Option<f32>,
+    dy: Option<f32>,
+    keycode: Option<u32>,
+}
+
+static INPUT_TX: std::sync::OnceLock<std::sync::Mutex<std::sync::mpsc::Sender<QueuedInput>>> =
+    std::sync::OnceLock::new();
+
+fn get_input_tx() -> &'static std::sync::Mutex<std::sync::mpsc::Sender<QueuedInput>> {
+    INPUT_TX.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<QueuedInput>();
+        std::thread::spawn(move || {
+            while let Ok(ev) = rx.recv() {
+                let x = ev.nx.unwrap_or(0.5);
+                let y = ev.ny.unwrap_or(0.5);
+                let btn = ev.button.unwrap_or(0);
+                let started = std::time::Instant::now();
+                let res = match ev.kind.as_str() {
+                    "mouse_move" => inject_input(&InputEvent::PointerMove { x, y }).map_err(|e| e.to_string()),
+                    "mouse_down" => inject_input(&InputEvent::PointerDown { button: btn, x, y }).map_err(|e| e.to_string()),
+                    "mouse_up" => inject_input(&InputEvent::PointerUp { button: btn, x, y }).map_err(|e| e.to_string()),
+                    "tap" => inject_input(&InputEvent::PointerDown { button: 0, x, y })
+                        .and_then(|_| inject_input(&InputEvent::PointerUp { button: 0, x, y }))
+                        .map_err(|e| e.to_string()),
+                    "wheel" => inject_input(&InputEvent::Scroll {
+                        dx: ev.dx.unwrap_or(0.0),
+                        dy: ev.dy.unwrap_or(0.0),
+                    })
+                    .map_err(|e| e.to_string()),
+                    "key_down" => inject_input(&InputEvent::KeyDown {
+                        keycode: ev.keycode.unwrap_or(0),
+                        modifiers: 0,
+                    })
+                    .map_err(|e| e.to_string()),
+                    "key_up" => inject_input(&InputEvent::KeyUp {
+                        keycode: ev.keycode.unwrap_or(0),
+                        modifiers: 0,
+                    })
+                    .map_err(|e| e.to_string()),
+                    _ => Ok(()),
+                };
+                let elapsed_ms = started.elapsed().as_millis();
+                if let Err(ref err) = res {
+                    log_line(format!("[input] ERROR kind={} kc={:?} err={err}", ev.kind, ev.keycode));
+                } else if elapsed_ms > 150 {
+                    log_line(format!("[input] SLOW {elapsed_ms}ms kind={} btn={btn} kc={:?}", ev.kind, ev.keycode));
+                } else if matches!(ev.keycode, Some(91) | Some(92)) {
+                    log_line(format!("[input] OK kind={} kc={:?}", ev.kind, ev.keycode));
+                }
+            }
+        });
+        std::sync::Mutex::new(tx)
+    })
+}
+
 #[tauri::command]
 async fn inject_remote_input(
     kind: String,
@@ -317,48 +377,19 @@ async fn inject_remote_input(
     dy: Option<f32>,
     keycode: Option<u32>,
 ) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let x = nx.unwrap_or(0.5);
-        let y = ny.unwrap_or(0.5);
-        let btn = button.unwrap_or(0);
-        let started = std::time::Instant::now();
-        let res = match kind.as_str() {
-            "mouse_move" => inject_input(&InputEvent::PointerMove { x, y }).map_err(|e| e.to_string()),
-            "mouse_down" => inject_input(&InputEvent::PointerDown { button: btn, x, y }).map_err(|e| e.to_string()),
-            "mouse_up" => inject_input(&InputEvent::PointerUp { button: btn, x, y }).map_err(|e| e.to_string()),
-            "tap" => {
-                inject_input(&InputEvent::PointerDown { button: 0, x, y }).map_err(|e| e.to_string())?;
-                inject_input(&InputEvent::PointerUp { button: 0, x, y }).map_err(|e| e.to_string())
-            }
-            "wheel" => inject_input(&InputEvent::Scroll {
-                dx: dx.unwrap_or(0.0),
-                dy: dy.unwrap_or(0.0),
-            })
-            .map_err(|e| e.to_string()),
-            "key_down" => inject_input(&InputEvent::KeyDown {
-                keycode: keycode.unwrap_or(0),
-                modifiers: 0,
-            })
-            .map_err(|e| e.to_string()),
-            "key_up" => inject_input(&InputEvent::KeyUp {
-                keycode: keycode.unwrap_or(0),
-                modifiers: 0,
-            })
-            .map_err(|e| e.to_string()),
-            _ => Ok(()),
-        };
-        let elapsed_ms = started.elapsed().as_millis();
-        if let Err(ref err) = res {
-            log_line(format!("[input] ERROR kind={kind} kc={keycode:?} err={err}"));
-        } else if elapsed_ms > 150 {
-            log_line(format!("[input] SLOW {elapsed_ms}ms kind={kind} btn={btn} kc={keycode:?}"));
-        } else if matches!(keycode, Some(91) | Some(92)) {
-            log_line(format!("[input] OK kind={kind} kc={keycode:?}"));
-        }
-        res
+    let tx = get_input_tx()
+        .lock()
+        .map_err(|_| "Input queue poisoned".to_string())?;
+    tx.send(QueuedInput {
+        kind,
+        nx,
+        ny,
+        button,
+        dx,
+        dy,
+        keycode,
     })
-    .await
-    .map_err(|e| format!("Input task failed: {e}"))?
+    .map_err(|e| format!("Input queue closed: {e}"))
 }
 
 #[tauri::command]
@@ -479,12 +510,18 @@ mod win_key_hook {
     const WA_INACTIVE: usize = 0;
     const WM_SYSCOMMAND: u32 = 0x0112;
     const WM_NCLBUTTONDOWN: u32 = 0x00A1;
+    const WM_NCLBUTTONDBLCLK: u32 = 0x00A3;
     const WM_ENTERMENULOOP: u32 = 0x0211;
     const WM_EXITMENULOOP: u32 = 0x0212;
     const WM_ENTERSIZEMOVE: u32 = 0x0231;
     const WM_EXITSIZEMOVE: u32 = 0x0232;
     const SC_MINIMIZE: usize = 0xF020;
+    const SC_MAXIMIZE: usize = 0xF030;
+    const SC_CLOSE: usize = 0xF060;
     const SC_RESTORE: usize = 0xF120;
+    const HTMINBUTTON: usize = 8;
+    const HTMAXBUTTON: usize = 9;
+    const HTCLOSE: usize = 20;
     const HWND_TOP: isize = 0;
     const HWND_BOTTOM: isize = 1;
     const SWP_NOSIZE: u32 = 0x0001;
@@ -561,6 +598,8 @@ mod win_key_hook {
         fn ShowWindow(hwnd: isize, n_cmd_show: i32) -> i32;
         fn IsZoomed(hwnd: isize) -> i32;
         fn IsIconic(hwnd: isize) -> i32;
+        fn PostMessageW(hwnd: isize, msg: u32, w_param: usize, l_param: isize) -> i32;
+        fn ReleaseCapture() -> i32;
     }
 
     #[link(name = "comctl32")]
@@ -752,6 +791,28 @@ mod win_key_hook {
         _u_id_subclass: usize,
         _dw_ref_data: usize,
     ) -> isize {
+        if u_msg == WM_NCLBUTTONDOWN && matches!(w_param, HTMINBUTTON | HTMAXBUTTON | HTCLOSE) {
+            let cmd = match w_param {
+                HTMINBUTTON => SC_MINIMIZE,
+                HTMAXBUTTON => {
+                    if IsZoomed(hwnd) != 0 {
+                        SC_RESTORE
+                    } else {
+                        SC_MAXIMIZE
+                    }
+                }
+                _ => SC_CLOSE,
+            };
+            let _ = ReleaseCapture();
+            let ok = PostMessageW(hwnd, WM_SYSCOMMAND, cmd, 0);
+            diag(format!(
+                "[sub] WM_NCLBUTTONDOWN ht={w_param} -> PostMessage SC=0x{cmd:X} ok={ok} hwnd={hwnd}"
+            ));
+            return 0;
+        }
+        if u_msg == WM_NCLBUTTONDBLCLK && matches!(w_param, HTMINBUTTON | HTMAXBUTTON | HTCLOSE) {
+            return 0;
+        }
         if u_msg == WM_ACTIVATEAPP {
             let active = w_param != 0;
             IS_FOREGROUND.store(active, Ordering::Relaxed);
