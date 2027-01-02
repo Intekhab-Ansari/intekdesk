@@ -625,7 +625,14 @@ mod win_key_hook {
         fn GetModuleHandleW(lp_module_name: *const u16) -> isize;
         fn GetLastError() -> u32;
         fn GetTickCount64() -> u64;
+        fn OpenProcess(dw_desired_access: u32, b_inherit_handle: i32, dw_process_id: u32) -> isize;
+        fn WaitForSingleObject(h_handle: isize, dw_milliseconds: u32) -> u32;
+        fn CloseHandle(h_object: isize) -> i32;
     }
+
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    const INFINITE: u32 = 0xFFFF_FFFF;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     static CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
     static SHARING_ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -639,6 +646,7 @@ mod win_key_hook {
     static MAIN_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
     static SELF_PID: AtomicU32 = AtomicU32::new(0);
     static HOOK_STARTED: AtomicBool = AtomicBool::new(false);
+    static GUARD_SPAWNED: AtomicBool = AtomicBool::new(false);
     static SUBCLASS_STARTED: AtomicBool = AtomicBool::new(false);
     static HOOK_CALL_COUNT: AtomicU64 = AtomicU64::new(0);
     static LAST_KEY_VK: AtomicU32 = AtomicU32::new(0);
@@ -994,6 +1002,75 @@ mod win_key_hook {
         });
     }
 
+    pub fn parse_kb_guard_arg() -> Option<u32> {
+        let mut args = std::env::args().skip(1);
+        while let Some(arg) = args.next() {
+            if arg == "--kb-guard" {
+                return args.next().and_then(|s| s.parse::<u32>().ok());
+            }
+        }
+        None
+    }
+
+    unsafe extern "system" fn kb_guard_proc(code: i32, w_param: usize, l_param: isize) -> isize {
+        CallNextHookEx(0, code, w_param, l_param)
+    }
+
+    pub fn run_kb_guard(parent_pid: u32) {
+        // Exit immediately if parent process ends or crashes so no orphan helper remains.
+        std::thread::spawn(move || unsafe {
+            let hproc = OpenProcess(SYNCHRONIZE, 0, parent_pid);
+            if hproc != 0 {
+                let _ = WaitForSingleObject(hproc, INFINITE);
+                let _ = CloseHandle(hproc);
+            }
+            std::process::exit(0);
+        });
+
+        unsafe {
+            let hmod = GetModuleHandleW(std::ptr::null());
+            let mut hook = SetWindowsHookExW(WH_KEYBOARD_LL, kb_guard_proc, hmod, 0);
+            if hook == 0 {
+                hook = SetWindowsHookExW(WH_KEYBOARD_LL, kb_guard_proc, 0, 0);
+            }
+            if hook == 0 {
+                return;
+            }
+            let mut msg: Msg = std::mem::zeroed();
+            while GetMessageW(&mut msg, 0, 0, 0) > 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            let _ = UnhookWindowsHookEx(hook);
+        }
+    }
+
+    fn spawn_kb_guard() {
+        if GUARD_SPAWNED.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let Ok(exe) = std::env::current_exe() else {
+            diag("[init] kb-guard skipped: current_exe failed".to_string());
+            GUARD_SPAWNED.store(false, Ordering::SeqCst);
+            return;
+        };
+        let ppid = std::process::id().to_string();
+        use std::os::windows::process::CommandExt;
+        match std::process::Command::new(exe)
+            .args(["--kb-guard", &ppid])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+        {
+            Ok(child) => {
+                diag(format!("[init] spawned kb-guard pid={} parent={ppid}", child.id()));
+            }
+            Err(err) => {
+                diag(format!("[init] kb-guard spawn failed: {err}"));
+                GUARD_SPAWNED.store(false, Ordering::SeqCst);
+            }
+        }
+    }
+
     pub fn init_on_main_thread(app: &tauri::AppHandle) {
         init_logger();
         SELF_PID.store(std::process::id(), Ordering::SeqCst);
@@ -1037,6 +1114,9 @@ mod win_key_hook {
                     HOOK_STARTED.store(false, Ordering::SeqCst);
                     return;
                 }
+                // Separate-process pass-through hook ensures Windows delivers WH_KEYBOARD_LL
+                // to our hook even when our WebView2 window (with Raw Input) is foreground.
+                spawn_kb_guard();
                 let mut msg: Msg = std::mem::zeroed();
                 while GetMessageW(&mut msg, 0, 0, 0) > 0 {
                     TranslateMessage(&msg);
@@ -1421,6 +1501,10 @@ async fn install_windows_update(app: tauri::AppHandle, url: String) -> Result<()
 fn main() {
     #[cfg(windows)]
     {
+        if let Some(ppid) = win_key_hook::parse_kb_guard_arg() {
+            win_key_hook::run_kb_guard(ppid);
+            return;
+        }
         let extra = "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion";
         let merged = match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
             Ok(prev) if !prev.trim().is_empty() => format!("{prev} {extra}"),
