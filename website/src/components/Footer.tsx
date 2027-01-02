@@ -248,6 +248,11 @@ export function Footer() {
                 </a>
               </li>
               <li>
+                <a href="/privacy.html" className="transition hover:text-white">
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
                 <a
                   href="https://intekhab-ansari.vercel.app/"
                   target="_blank"
