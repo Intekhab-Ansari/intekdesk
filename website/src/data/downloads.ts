@@ -35,16 +35,16 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       arch: 'x64',
       format: '.exe Installer',
       size: '~2 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/IntekDesk_0.2.49_x64-setup.exe',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.100/IntekDesk_0.2.100_x64-setup.exe',
     },
     secondary: {
       label: 'MSI Enterprise',
       arch: 'x64',
       format: '.msi',
       size: '~3 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/IntekDesk_0.2.49_x64_en-US.msi',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.100/IntekDesk_0.2.100_x64_en-US.msi',
     },
-    highlights: ['60–120 FPS capture', 'Privacy Curtain blackout', 'Virtual gamepad ready'],
+    highlights: ['Auto 1080p 4:4:4 + PNG', 'Physical Win key capture', 'Smooth native minimize'],
   },
   {
     id: 'macos',
@@ -77,7 +77,7 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       arch: 'x86_64',
       format: 'Binary',
       size: '~2 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/intekdesk-host-linux-x64',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.100/intekdesk-host-linux-x64',
     },
     secondary: {
       label: 'Debian / Ubuntu',
@@ -98,7 +98,7 @@ export const PLATFORM_DOWNLOADS: PlatformDownload[] = [
       arch: 'arm64 + armv7',
       format: '.apk',
       size: '~18 MB',
-      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.49/intekdesk-android.apk',
+      href: 'https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.100/intekdesk-android.apk',
     },
     secondary: {
       label: 'ADB Turbo Bridge',

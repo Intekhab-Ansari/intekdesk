@@ -24,13 +24,20 @@ Read this before modifying Windows capture, windowing, keyboard hooks, remote in
    - **Root cause:** In `wry-0.58.2`, custom-protocol IPC responses marshal back onto the Win32 main thread (`PostMessageW(*EXEC_MSG_ID)` → `args.SetResponse()` → `deferral.Complete()` → `RedrawWindow(RDW_INTERNALPAINT)`). Large `tauri::ipc::Channel` payloads also hit `webview.eval()` + `FETCH_CHANNEL_DATA_COMMAND` on the same path.
    - **Required fix:** Keep the token-authenticated localhost loopback HTTP server (`127.0.0.1:0`, `GET /frame?t=...&max_width=...&quality=...`, CORS + `Access-Control-Allow-Private-Network: true`, `Connection: close`), keep `http://127.0.0.1:*` in `desktop/src-tauri/tauri.conf.json` `connect-src`, and guard `capture_primary_screen()` with `CAPTURE_LOCK` so foreground HTTP capture and `bg_stream_worker` cannot collide on GDI.
 
-5. **Keep background/minimized streaming in pure Rust (`v0.2.87`–`v0.2.93`).**
-   - Keep `bg_stream_worker` (`tungstenite`, `TCP_NODELAY`, `1280px` / q68 / `220ms`, `3000ms` foreground close grace `fg_since`) active whenever `sharing && (iconic || !is_fg || stalled)`.
+5. **Keep background/minimized streaming in pure Rust (`v0.2.87`–`v0.2.98`).**
+   - Keep `bg_stream_worker` (`tungstenite`, `TCP_NODELAY`, preset-driven `BG_QUALITY_PRESET` defaulting to `auto` adaptive `1920/q88 4:4:4` → `1920/q80 4:4:4` → `1600/q78 4:4:4`, `900 KB` relay payload ceiling, `180ms` loop, `3000ms` foreground close grace `fg_since`) active whenever `sharing && (iconic || !is_fg || stalled)`.
    - Keep `start_main_watchdog` (`[MAIN-STALL]` after `2200ms` unresponsive).
-   - Keep `capture_screen_jpeg`, `get_frame_server_info`, `inject_remote_input`, `set_capture_win_key`, `set_sharing_active`, and `append_diag_log` as `async fn` so IPC never blocks the main thread. Do not call `app.run_on_main_thread(init_on_main_thread)` repeatedly once `HOOK_STARTED && SUBCLASS_STARTED && MAIN_HWND != 0`.
+   - Keep `capture_screen_jpeg`, `get_frame_server_info`, `inject_remote_input`, `set_capture_win_key`, `set_stream_quality`, `set_sharing_active`, and `append_diag_log` as `async fn` so IPC never blocks the main thread. Do not call `app.run_on_main_thread(init_on_main_thread)` repeatedly once `HOOK_STARTED && SUBCLASS_STARTED && MAIN_HWND != 0`.
    - Note: `wry-0.58.2` uses subclass IDs `WM_USER + 0x64` and `WM_USER + 0x66`; keep our subclass ID (`1`) distinct.
 
-6. **UI / Session Lifecycle (`SessionOverlay.tsx`, `useRelayClient.ts`, `server-cf/src/index.ts`).**
+6. **Adaptive Quality, Binary P2P, & Real Controls (`v0.2.97`–`v0.2.100`).**
+   - Keep interleaved `SamplingFactor::R_4_4_4` in `encode_frame_jpeg` (`main.rs`) and `png 0.18` RGB lossless settle frames (`encode_frame_png`, `/frame_bin`).
+   - Keep `dc.bufferedAmount` threshold at `1.5 MB` (JSON) / `2 MB` (`IDF1` binary) and `ws.bufferedAmount` at `1 MB` — lowering back to `128 KB` breaks 1080p frames and triggers false congestion clamps.
+   - Keep `IDF1` binary framing negotiated via `device_info` `caps: { bin, png }` with automatic JSON fallback for older peers / relay WS / Android.
+   - Keep `Auto` quality floor (`1600/q78/4:4:4` on P2P, `1440/q78/4:4:4` emergency on relay) so text always stays legible on slow internet.
+   - Do not re-add fake/unwired UI toggles (`Hide Screen` / Privacy Curtain, `Audio`, `Clipboard Sync`, `File Transfer`, `Auto-Lock`). Keep `permissions.controlInput` enforced on the Host via `__intekdeskHostAllowControl`, `force_refresh`, and `lock_pc` (`lock_local_device`).
+
+7. **UI / Session Lifecycle (`SessionOverlay.tsx`, `useRelayClient.ts`, `server-cf/src/index.ts`).**
    - Keep `set_window_theme(dark)` dark during active sessions so Windows `_ □ ×` buttons stay legible.
    - Release stuck mouse buttons (`activeButtonsRef`) on `onPointerCancel`, `onLostPointerCapture`, `blur`, and `visibilitychange`.
    - Both viewer and host send `stream_stopped` over P2P + relay WS + `SessionEnd` so ending from either side immediately stops the remote timer and shows **Screen Sharing Ended**.

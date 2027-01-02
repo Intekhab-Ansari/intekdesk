@@ -5,6 +5,7 @@ import { FAQ } from './components/FAQ';
 import { Features } from './components/Features';
 import { Footer } from './components/Footer';
 import { Hero } from './components/Hero';
+import { HowToGuide } from './components/HowToGuide';
 import { Navbar } from './components/Navbar';
 import { Security } from './components/Security';
 
@@ -58,6 +59,7 @@ export default function App() {
       <Navbar />
       <main>
         <Hero />
+        <HowToGuide />
         <Features />
         <Downloads />
         <Comparison />

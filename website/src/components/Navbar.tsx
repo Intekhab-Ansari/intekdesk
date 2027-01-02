@@ -5,6 +5,7 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
 
   const navLinks = [
+    { label: 'Guide', href: '#guide' },
     { label: 'Features', href: '#features' },
     { label: 'Downloads', href: '#downloads' },
     { label: 'Compare', href: '#compare' },
