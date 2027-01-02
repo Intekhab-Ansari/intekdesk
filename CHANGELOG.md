@@ -2,6 +2,17 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.99] - 2027-01-02
+
+### Changed & Added
+- **Redesigned floating glass control dock (`SessionOverlay.tsx`):** Sleek single-line frosted glass bar grouped into Session Telemetry, Real Controls, and Collapse/End, with anchored popovers instead of floating corner drawers.
+- **Removed placeholder/unwired options:** Removed non-functional `Hide Screen` (Privacy Curtain), `Audio`, `View Screen`, `Clipboard Sync`, `E2EE File Transfer`, and `Auto-Lock on Disconnect` toggles from the session HUD, Host card, and Settings panel.
+- **Added real working controls:**
+  - Interactive **`Control` / `View Only`** pill (now also enforced on the Host PC via `__intekdeskHostAllowControl` so pausing control genuinely blocks remote input!).
+  - **`Actions` shortcuts menu:** `Win`, `Alt + Tab`, `Task Manager` (`Ctrl + Shift + Esc`), `Show Desktop` (`Win + D`), **`Refresh Crisp Frame`** (`force_refresh`), and **`Lock Remote PC`** (`lock_pc` → native `lock_local_device`).
+  - **`Shot` button:** One-click lossless PNG screenshot download of the live remote screen with `Saved` confirmation.
+  - **`Quality` popover:** `Auto` / `Ultra HD` / `1080p` / `Smooth` selector, control toggle, and live read-only Resolution / Codec / Connection / Time telemetry.
+
 ## [v0.2.98] - 2027-01-02
 
 ### Added & Improved

@@ -290,6 +290,21 @@ export function useRelayClient(
             },
           })
         );
+      } else if (p.kind === 'force_refresh') {
+        window.dispatchEvent(new CustomEvent('intekdesk-force-refresh'));
+      } else if (p.kind === 'lock_pc') {
+        const allowCtrl =
+          (window as unknown as { __intekdeskHostAllowControl?: boolean })
+            .__intekdeskHostAllowControl !== false;
+        if (!allowCtrl) return;
+        const tauri = (
+          window as unknown as {
+            __TAURI_INTERNALS__?: {
+              invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+            };
+          }
+        ).__TAURI_INTERNALS__;
+        tauri?.invoke?.('lock_local_device').catch(() => {});
       } else if (
         p.kind === 'mouse_move' ||
         p.kind === 'mouse_down' ||
@@ -299,6 +314,10 @@ export function useRelayClient(
         p.kind === 'key_down' ||
         p.kind === 'key_up'
       ) {
+        const allowCtrl =
+          (window as unknown as { __intekdeskHostAllowControl?: boolean })
+            .__intekdeskHostAllowControl !== false;
+        if (!allowCtrl) return;
         const tauri = (
           window as unknown as {
             __TAURI_INTERNALS__?: {
