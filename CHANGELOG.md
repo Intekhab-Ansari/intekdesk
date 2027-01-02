@@ -2,6 +2,30 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.96] - 2027-01-02
+
+### Fixed
+- **Physical `Win` key capture on Windows (`desktop/src-tauri/src/main.rs`):** Spawns a lightweight `--kb-guard <parent_pid>` helper process (early-exits before Tauri/WebView2/RawInput init, pass-through `WH_KEYBOARD_LL`, auto-exits when parent dies) to bypass the Windows `RIDEV_INPUTSINK` + same-process `WH_KEYBOARD_LL` skip quirk. Verified live (`3/3` physical `Win` keypresses blocked locally and forwarded via `__onRemoteWinKey kc=91`, zero `[MAIN-STALL]`).
+
+## [v0.2.95] - 2027-01-02
+
+### Fixed
+- **Minimize/maximize freeze (`desktop/src-tauri/src/main.rs`):** Intercepts `WM_NCLBUTTONDOWN` for `_` (`HTMINBUTTON`), `□` (`HTMAXBUTTON`), and `×` (`HTCLOSE`) in `subclass_proc`, calls `ReleaseCapture()`, posts `WM_SYSCOMMAND` via `PostMessageW`, and returns `0` immediately — bypassing `DefWindowProcW`'s modal caption-button tracking hang (and ignores `WM_NCLBUTTONDBLCLK` on `8`/`9`/`20`).
+- **Stuck remote mouse buttons (`desktop/src-tauri/src/main.rs`):** Serializes `inject_remote_input` on a single dedicated FIFO `mpsc::channel` worker thread (`OnceLock<Mutex<Sender>>`) so `mouse_up` / `mouse_move` can never overtake `mouse_down`.
+
+## [v0.2.94] - 2027-01-02
+
+### Changed
+- Replaced per-frame `capture_screen_jpeg` Tauri IPC with a token-authenticated localhost loopback HTTP server (`127.0.0.1:0`, `GET /frame`) to keep 200–400 KB frame traffic off `wry`'s main-thread `WebResourceRequested` / `EXEC_MSG_ID` / `RedrawWindow` path, guarded by `CAPTURE_LOCK`. Added `http://127.0.0.1:*` to CSP `connect-src` and non-blocking `WM_NCLBUTTONDOWN`/`WM_SYSCOMMAND`/modal-loop diagnostic logging.
+
+## [v0.2.80 - v0.2.93] - 2027-01-01
+
+### Added & Fixed
+- Pure-Rust background stream sender (`bg_stream_worker` using `tungstenite` + `TCP_NODELAY` + `3000ms` foreground close grace period) so minimized/backgrounded/stalled Hosts keep streaming smoothly.
+- Main-thread stall watchdog (`[MAIN-STALL]` after `2200ms`), `async fn` IPC commands off the main thread, and persistent append-mode `%TEMP%\intekdesk_win_diag.log` with in-app **Error & Diagnostic Logs** viewer (`DiagLogCard.tsx`).
+- Cloudflare Worker (`server-cf/src/index.ts`) `Ping`/`Pong` keepalive (eliminating ~73s `WS closed code=1006`) and removal of premature `SessionEnd` on socket close.
+- Immediate Host stop + **Screen Sharing Ended** card when Viewer ends a session, stuck mouse-button cleanup on blur/cancel, dark titlebar theme for crisp `_ □ ×` buttons, recent-first Saved Devices with OS badges, and Android `device_info`/heartbeat support.
+
 ## [v0.2.1] - 2026-12-27
 
 ### Added
