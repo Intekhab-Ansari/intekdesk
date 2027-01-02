@@ -1,16 +1,16 @@
 {
-  "version": "0.2.101",
+  "version": "0.2.102",
   "releaseDate": "2027-01-02",
   "critical": false,
-  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.101",
+  "downloadUrl": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.102",
   "notes": [
-    "IntekDesk v0.2.101 — Updates Explore IntekCT Tools links on Windows and Android to https://intekcttechnology.vercel.app/tools and adds the Explore IntekCT Tools ecosystem section to the website."
+    "IntekDesk v0.2.102 — Redesigned Explore IntekCT Tools spotlight card in the desktop sidebar (Light & Dark mode) with gradient depth, category pills, and crisp Browse All Tools button."
   ],
   "platforms": {
-    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.101/IntekDesk_0.2.101_x64-setup.exe",
-    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.101",
-    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.101/intekdesk-host-linux-x64",
-    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.101/intekdesk-android.apk",
-    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.101"
+    "windows": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.102/IntekDesk_0.2.102_x64-setup.exe",
+    "macos": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.102",
+    "linux": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.102/intekdesk-host-linux-x64",
+    "android": "https://github.com/Intekhab-Ansari/intekdesk/releases/download/v0.2.102/intekdesk-android.apk",
+    "server": "https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.102"
   }
 }

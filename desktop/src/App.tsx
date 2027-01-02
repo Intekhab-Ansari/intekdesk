@@ -495,48 +495,84 @@ export default function App() {
         </nav>
 
         <div className="mt-auto hidden space-y-2.5 pt-6 lg:block">
-          <div
-            className={`space-y-1.5 rounded-2xl border p-2.5 text-xs ${
+          {/* Compact Secondary Link: IntekDesk Website */}
+          <a
+            href="https://intekdesk.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`group flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-xs transition ${
               isLight
-                ? 'border-slate-200 bg-slate-50/90'
-                : 'border-white/[0.08] bg-white/[0.03]'
+                ? 'border-slate-200/90 bg-white text-slate-800 shadow-sm hover:border-[#0A7AFF]/40 hover:shadow-md'
+                : 'border-white/[0.08] bg-white/[0.03] text-slate-100 hover:border-white/20 hover:bg-white/[0.06]'
             }`}
           >
-            <a
-              href="https://intekdesk.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex items-center gap-2.5 rounded-xl p-2 transition ${
-                isLight ? 'hover:bg-white' : 'hover:bg-white/[0.06]'
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
+                isLight
+                  ? 'bg-sky-50 text-[#0A7AFF] group-hover:bg-[#0A7AFF] group-hover:text-white'
+                  : 'bg-[#0A7AFF]/15 text-[#5BA8FF] group-hover:bg-[#0A7AFF] group-hover:text-white'
               }`}
             >
-              <Globe className="h-4 w-4 shrink-0 text-[#0A7AFF]" />
-              <div className="min-w-0 flex-1">
-                <p className={`font-semibold ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>
-                  IntekDesk Website
-                </p>
-                <p className="truncate text-[10px] text-slate-400">Guides &amp; downloads</p>
+              <Globe className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold leading-tight">IntekDesk Website</p>
+              <p className={`truncate text-[10.5px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                Guides &amp; downloads
+              </p>
+            </div>
+            <ExternalLink className="h-3.5 w-3.5 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0A7AFF]" />
+          </a>
+
+          {/* High-Appeal Spotlight Card: Explore IntekCT Tools */}
+          <a
+            href="https://intekcttechnology.vercel.app/tools"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`group relative block overflow-hidden rounded-2xl p-3.5 text-white transition duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${
+              isLight
+                ? 'bg-gradient-to-br from-[#0B1E47] via-[#13337A] to-[#0A7AFF] shadow-[0_14px_30px_-10px_rgba(10,122,255,0.5)] hover:shadow-[0_18px_36px_-10px_rgba(10,122,255,0.65)]'
+                : 'border border-sky-400/30 bg-gradient-to-br from-[#0D1E45] via-[#122D68] to-[#0B4DA8] shadow-[0_14px_34px_-12px_rgba(10,122,255,0.45)] hover:border-sky-300/55'
+            }`}
+          >
+            {/* Top specular hairline + ambient orbs */}
+            <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-sky-200/70 to-transparent" />
+            <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-cyan-300/25 blur-2xl transition group-hover:scale-125" />
+            <div className="pointer-events-none absolute -bottom-8 -left-6 h-20 w-20 rounded-full bg-indigo-400/25 blur-2xl" />
+
+            <div className="relative">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
+                  <Sparkles className="h-4 w-4 text-sky-200" />
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-200 ring-1 ring-emerald-300/35">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
+                  More Apps
+                </span>
               </div>
-              <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-            </a>
-            <a
-              href="https://intekcttechnology.vercel.app/tools"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex items-center gap-2.5 rounded-xl p-2 transition ${
-                isLight ? 'hover:bg-white' : 'hover:bg-white/[0.06]'
-              }`}
-            >
-              <Sparkles className="h-4 w-4 shrink-0 text-indigo-400" />
-              <div className="min-w-0 flex-1">
-                <p className={`font-semibold ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>
-                  Explore IntekCT Tools
-                </p>
-                <p className="truncate text-[10px] text-[#0A7AFF]">More helpful apps</p>
+
+              <h3 className="mt-3 text-[13.5px] font-extrabold leading-tight tracking-tight text-white">
+                Explore IntekCT Tools
+              </h3>
+
+              <div className="mt-2 flex flex-wrap gap-1 text-[9.5px] font-semibold text-sky-100/95">
+                <span className="rounded-full bg-white/12 px-2 py-0.5 ring-1 ring-white/15">
+                  Security
+                </span>
+                <span className="rounded-full bg-white/12 px-2 py-0.5 ring-1 ring-white/15">
+                  AI Chat
+                </span>
+                <span className="rounded-full bg-white/12 px-2 py-0.5 ring-1 ring-white/15">
+                  Utilities
+                </span>
               </div>
-              <ExternalLink className="h-3.5 w-3.5 text-[#0A7AFF]" />
-            </a>
-          </div>
+
+              <div className="mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-[11.5px] font-bold text-[#0B2356] shadow-sm transition group-hover:bg-sky-50">
+                <span>Browse All Tools</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#0A7AFF] transition group-hover:translate-x-0.5" />
+              </div>
+            </div>
+          </a>
 
           <button
             onClick={() => void checkForUpdates(true)}
@@ -912,14 +948,20 @@ export default function App() {
                 href="https://intekdesk.vercel.app/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-2xl border border-[#0A7AFF]/30 bg-[#0A7AFF]/10 p-3.5 text-xs transition hover:bg-[#0A7AFF]/20"
+                className={`group flex items-center gap-3 rounded-2xl border p-3.5 text-xs transition ${
+                  isLight
+                    ? 'border-slate-200 bg-white text-slate-800 shadow-sm hover:border-[#0A7AFF]/40'
+                    : 'border-[#0A7AFF]/30 bg-[#0A7AFF]/10 text-white hover:bg-[#0A7AFF]/20'
+                }`}
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0A7AFF]/20 text-[#5BA8FF]">
-                  <Globe className="h-4 w-4" />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0A7AFF]/15 text-[#0A7AFF]">
+                  <Globe className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-white">IntekDesk Website</p>
-                  <p className="truncate text-[11px] text-slate-400">Downloads, guides &amp; updates</p>
+                  <p className="font-bold">IntekDesk Website</p>
+                  <p className={`truncate text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                    Guides, downloads &amp; updates
+                  </p>
                 </div>
                 <ExternalLink className="h-4 w-4 text-slate-400" />
               </a>
@@ -927,16 +969,23 @@ export default function App() {
                 href="https://intekcttechnology.vercel.app/tools"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-2xl border border-cyanGlow/30 bg-gradient-to-r from-violetGlow/15 to-cyanGlow/10 p-3.5 text-xs transition hover:brightness-125"
+                className="group relative flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1E47] via-[#13337A] to-[#0A7AFF] p-3.5 text-xs text-white shadow-[0_12px_28px_-10px_rgba(10,122,255,0.55)] transition hover:-translate-y-0.5 hover:brightness-110"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyanGlow/20 text-cyanGlow">
-                  <Sparkles className="h-4 w-4" />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-sky-200 ring-1 ring-white/25">
+                  <Sparkles className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-white">Explore More Tools</p>
-                  <p className="truncate text-[11px] text-cyanGlow">Helpful apps by IntekCT</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-extrabold">Explore IntekCT Tools</p>
+                    <span className="rounded-full bg-emerald-400/25 px-1.5 py-0.5 text-[8.5px] font-bold uppercase text-emerald-200">
+                      Free
+                    </span>
+                  </div>
+                  <p className="truncate text-[11px] text-sky-100/85">
+                    Security · AI Chat · Utilities
+                  </p>
                 </div>
-                <ExternalLink className="h-4 w-4 text-cyanGlow" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-white transition group-hover:translate-x-0.5" />
               </a>
             </div>
           </section>

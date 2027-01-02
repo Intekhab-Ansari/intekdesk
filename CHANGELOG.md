@@ -2,6 +2,11 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.102] - 2027-01-02
+
+### Polished
+- **Eye-catching `Explore IntekCT Tools` spotlight card (`desktop/src/App.tsx`):** Upgraded both the desktop sidebar and narrow-window promo cards from flat gray links to a vibrant navy-to-royal gradient card with glowing corner orbs, specular top sheen, pulsing `More Apps` pill, category chips (`Security`, `AI Chat`, `Utilities`), and a high-contrast `Browse All Tools →` CTA button in both Light & Dark mode.
+
 ## [v0.2.101] - 2027-01-02
 
 ### Added & Fixed
