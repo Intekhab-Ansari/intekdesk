@@ -219,6 +219,16 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
                 <a
+                  href="https://intekcttechnology.vercel.app/tools"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 transition hover:text-white"
+                >
+                  IntekCT Tools <ArrowUpRight className="h-3 w-3 opacity-60" />
+                </a>
+              </li>
+              <li>
+                <a
                   href={GITHUB_RELEASES_URL}
                   target="_blank"
                   rel="noreferrer"

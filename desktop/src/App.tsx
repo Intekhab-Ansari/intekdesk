@@ -520,7 +520,7 @@ export default function App() {
               <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
             </a>
             <a
-              href="https://intek-ct-technology.vercel.app/"
+              href="https://intekcttechnology.vercel.app/tools"
               target="_blank"
               rel="noopener noreferrer"
               className={`flex items-center gap-2.5 rounded-xl p-2 transition ${
@@ -924,7 +924,7 @@ export default function App() {
                 <ExternalLink className="h-4 w-4 text-slate-400" />
               </a>
               <a
-                href="https://intek-ct-technology.vercel.app/"
+                href="https://intekcttechnology.vercel.app/tools"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 rounded-2xl border border-cyanGlow/30 bg-gradient-to-r from-violetGlow/15 to-cyanGlow/10 p-3.5 text-xs transition hover:brightness-125"

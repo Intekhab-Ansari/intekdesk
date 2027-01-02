@@ -5,7 +5,8 @@
 Official Website: https://intekdesk.vercel.app/
 How to Use Guide: https://intekdesk.vercel.app/#guide
 Downloads: https://intekdesk.vercel.app/#downloads
-Latest Release: https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.100
+IntekCT Tools Ecosystem: https://intekcttechnology.vercel.app/tools
+Latest Release: https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.101
 Source Code: https://github.com/Intekhab-Ansari/intekdesk
 Creator: Intekhab Ansari (https://intekhab-ansari.vercel.app/)
 

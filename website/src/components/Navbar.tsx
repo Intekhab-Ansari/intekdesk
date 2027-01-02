@@ -8,7 +8,7 @@ export function Navbar() {
     { label: 'How it works', href: '#guide' },
     { label: 'Features', href: '#features' },
     { label: 'Download', href: '#downloads' },
-    { label: 'Compare', href: '#compare' },
+    { label: 'Tools', href: '#tools' },
     { label: 'Privacy', href: '#security' },
     { label: 'FAQ', href: '#faq' },
   ];

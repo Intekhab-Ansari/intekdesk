@@ -1808,7 +1808,7 @@ private fun DevicesTab(
                     .background(pal.cardAlt)
                     .clickable {
                         context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://intek-ct-technology.vercel.app/"))
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://intekcttechnology.vercel.app/tools"))
                         )
                     }
                     .padding(10.dp),

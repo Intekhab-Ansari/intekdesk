@@ -6,6 +6,7 @@ import { Features } from './components/Features';
 import { Footer } from './components/Footer';
 import { Hero } from './components/Hero';
 import { HowToGuide } from './components/HowToGuide';
+import { IntekCTTools } from './components/IntekCTTools';
 import { Navbar } from './components/Navbar';
 import { Security } from './components/Security';
 
@@ -65,6 +66,7 @@ export default function App() {
         <Comparison />
         <Security />
         <FAQ />
+        <IntekCTTools />
       </main>
       <Footer />
     </div>

@@ -2,6 +2,12 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.101] - 2027-01-02
+
+### Added & Fixed
+- **Explore IntekCT Tools URL fix (`desktop/src/App.tsx`, `android/.../MainActivity.kt`):** Pointed all **Explore IntekCT Tools** / **Explore More Tools** buttons to `https://intekcttechnology.vercel.app/tools`.
+- **Website ecosystem section (`website/src/components/IntekCTTools.tsx`):** Added a dark-glass **Explore IntekCT Tools** section (`#tools`) featuring IntekDesk, Intek Security, category pills (`Support & Helpdesk`, `Mobile & Security`, `AI & Messaging`, `File Sharing & Utilities`), navbar `Tools` link, footer link, and updated Organization JSON-LD.
+
 ## [v0.2.100] - 2027-01-02
 
 ### Polished
