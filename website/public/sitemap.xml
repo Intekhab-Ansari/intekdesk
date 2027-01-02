@@ -1,9 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
   <url>
     <loc>https://intekdesk.vercel.app/</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://intekdesk.vercel.app/og-image.png</image:loc>
+      <image:title>IntekDesk — Free Remote Desktop &amp; Screen Sharing</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://intekdesk.vercel.app/guide/dock-bar.png</image:loc>
+      <image:title>IntekDesk Live Floating Control Bar</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://intekdesk.vercel.app/guide/actions-menu.png</image:loc>
+      <image:title>IntekDesk Remote Shortcuts and Actions Menu</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://intekdesk.vercel.app/guide/quality-panel.png</image:loc>
+      <image:title>IntekDesk Auto-Adaptive Stream Quality Panel</image:title>
+    </image:image>
   </url>
 </urlset>

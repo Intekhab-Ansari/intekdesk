@@ -1,17 +1,20 @@
 # IntekDesk
 
-> Fast, end-to-end encrypted, unlimited-time cross-platform remote control by Intek CT Technologies.
+> Free, private, unlimited-time remote desktop and screen sharing app for Windows, macOS, Linux, and Android — made in India by Intek CT Technologies.
 
 Official Website: https://intekdesk.vercel.app/
+How to Use Guide: https://intekdesk.vercel.app/#guide
 Downloads: https://intekdesk.vercel.app/#downloads
+Latest Release: https://github.com/Intekhab-Ansari/intekdesk/releases/tag/v0.2.100
 Source Code: https://github.com/Intekhab-Ansari/intekdesk
-Designed and Developed by: Intekhab Ansari (https://intekhab-ansari.vercel.app/)
+Creator: Intekhab Ansari (https://intekhab-ansari.vercel.app/)
 
-## Overview
-IntekDesk lets users control any device from any device across **Windows, macOS, Linux, and Android** with **zero session time limits**. It combines the strengths of QtScrcpy (ADB Turbo & key-mapping), Parsec/Moonlight (hardware-accelerated low-latency streaming), and RustDesk (two-way access, P2P hole punching, and self-hostable E2EE relay).
+## Summary
+IntekDesk lets users share and control Windows 10/11, macOS 12.3+, Linux, and Android 10+ devices using a simple 9-digit ID or QR invite link. Free forever with zero session time limits and no account required.
 
-## Key Capabilities
-- **Platforms:** Windows 10/11, macOS 12.3+ (Apple Silicon & Intel), Linux (Wayland PipeWire & X11), Android 10+.
-- **Security:** `Noise_XX_25519_ChaChaPoly_BLAKE2s` end-to-end encryption, Ed25519 key pinning, 6-digit SAS verification, Argon2id + optional TOTP 2FA, Privacy Curtain blackout, auto-lock on disconnect, and zero-knowledge blind relay.
-- **No Time Limits:** Direct P2P QUIC or self-hosted Docker relay (`server/`).
-- **Android Dual Mode:** Standard wireless (`MediaProjection` + `AccessibilityService`) and optional ADB Turbo (`scrcpy-server` + gaming key-mapping).
+## Key Features (v0.2.100)
+- **No Time Limits:** Direct peer-to-peer connection (with encrypted relay fallback) and optional self-hosted server.
+- **Auto-Sharp Quality:** Starts sharp at 1080p `4:4:4` and automatically adapts on slower internet while preserving text clarity, plus lossless PNG settle frames when the screen is idle.
+- **Raw Binary P2P Framing:** Low-latency `IDF1` binary DataChannel transport with automatic legacy JSON fallback.
+- **Real Controls:** Interactive Control / View Only (enforced on both sides), physical Win key capture on Windows (`--kb-guard`), Actions menu (Start Menu, Alt+Tab, Task Manager, Show Desktop, Refresh Frame, Lock Remote PC), 1-click lossless PNG Screenshot, Fit/Fill, Fullscreen, and collapsible floating glass dock.
+- **Security & Privacy:** End-to-end encrypted sessions, host approval before every connection, 6-digit match code, and zero-knowledge relay.

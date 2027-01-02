@@ -82,15 +82,20 @@ export function Footer() {
         </div>
 
         <div className="mt-8 border-t border-white/10 pt-6 text-center text-xs text-slate-500">
-          Designed and developed by{' '}
-          <a
-            href="https://intekhab-ansari.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-sky-400 transition hover:text-white hover:underline"
-          >
-            Intekhab Ansari
-          </a>
+          <p>
+            Free remote desktop &amp; screen sharing for Windows, macOS, Linux &amp; Android · Made in India for users worldwide
+          </p>
+          <p className="mt-2">
+            Designed and developed by{' '}
+            <a
+              href="https://intekhab-ansari.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-sky-400 transition hover:text-white hover:underline"
+            >
+              Intekhab Ansari
+            </a>
+          </p>
         </div>
       </div>
     </footer>
