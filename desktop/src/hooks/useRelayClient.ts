@@ -611,7 +611,7 @@ export function useRelayClient(
       if (p2p && p2p.peerId === normPeer) {
         const dc = payload.kind === 'frame' ? p2p.videoDc : p2p.controlDc;
         if (dc && dc.readyState === 'open') {
-          if (payload.kind === 'frame' && dc.bufferedAmount > 128 * 1024) {
+          if (payload.kind === 'frame' && dc.bufferedAmount > 1536 * 1024) {
             return false;
           }
           try {
@@ -645,7 +645,7 @@ export function useRelayClient(
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         return false;
       }
-      if (payload.kind === 'frame' && ws.bufferedAmount > 256 * 1024) {
+      if (payload.kind === 'frame' && ws.bufferedAmount > 1024 * 1024) {
         return false;
       }
       return sendJson({

@@ -2,6 +2,16 @@
 
 All notable changes to **IntekDesk** are documented in this file.
 
+## [v0.2.97] - 2027-01-02
+
+### Improved
+- **Crisp native 1080p `4:4:4` screen streaming (`desktop/src-tauri/src/main.rs`, `desktop/src/components/SessionOverlay.tsx`, `desktop/src/hooks/useRelayClient.ts`):**
+  - Switched both foreground (`/frame` & fallback IPC) and background (`bg_stream_worker`) JPEG encoding to shared `encode_frame_jpeg` using interleaved `SamplingFactor::R_4_4_4` (eliminating `4:2:0` chroma blur on colored IDE/UI text).
+  - Upgraded `bg_stream_worker` from hardcoded `1280px / q68 / 4:2:0 / 220ms` to preset-driven native `1920px / q84–q88 / 4:4:4 / 180ms` with automatic relay safety step-down if serialized payload exceeds `900 KB` (live-tested against Cloudflare Worker relay with incompressible random base64 up to `900 KB`).
+  - Raised `dc.bufferedAmount` backpressure threshold from `128 KB` (smaller than a single crisp frame!) to `1.5 MB` and `ws.bufferedAmount` from `256 KB` to `1 MB`, preventing false congestion downgrades to `1440px / q74`.
+  - Defaulted `balanced` preset to native `1920 / q88 / 4:4:4` (`ultra`: `2560 / q92 / 4:4:4`, `fast`: `1600 / q80 / 4:2:0`), persisted in `localStorage` and synced to Rust via `set_stream_quality`.
+  - Enabled `imageSmoothingQuality = 'high'` on the viewer `<canvas>` and updated the HUD pill to display the actual resolution tier (`QHD` / `1080p` / `900p` / `720p`) with exact pixel dimensions on hover.
+
 ## [v0.2.96] - 2027-01-02
 
 ### Fixed

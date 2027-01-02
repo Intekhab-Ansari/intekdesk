@@ -71,24 +71,51 @@ pub(crate) fn capture_primary_screen_locked() -> Result<intekdesk_core::Captured
     capture_primary_screen().map_err(|e| e.to_string())
 }
 
-fn capture_jpeg_data(max_width: Option<u32>, quality: Option<u8>) -> Result<CapturedJpeg, String> {
-    let frame = capture_primary_screen_locked()?;
-    let max_w = max_width.unwrap_or(1920).max(320);
-    let out_frame = downscale_bgra(&frame, max_w);
+pub(crate) fn encode_frame_jpeg(
+    frame: &intekdesk_core::CapturedFrame,
+    max_width: u32,
+    quality: u8,
+    chroma_444: bool,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    let out_frame = downscale_bgra(frame, max_width.max(320));
     let w = out_frame.width;
     let h = out_frame.height;
+    let q = quality.clamp(40, 96);
 
-    let mut jpg = Vec::with_capacity((w * h / 8) as usize);
-    let encoder = jpeg_encoder::Encoder::new(&mut jpg, quality.unwrap_or(90));
+    let mut jpg = Vec::with_capacity((w * h / 6) as usize);
+    let mut encoder = jpeg_encoder::Encoder::new(&mut jpg, q);
+    encoder.set_sampling_factor(if chroma_444 {
+        jpeg_encoder::SamplingFactor::R_4_4_4
+    } else {
+        jpeg_encoder::SamplingFactor::R_4_2_0
+    });
     encoder
         .encode(&out_frame.bgra, w as u16, h as u16, jpeg_encoder::ColorType::Bgra)
         .map_err(|e| format!("JPEG encode failed: {e}"))?;
 
-    Ok(CapturedJpeg {
-        w,
-        h,
-        jpeg: encode_base64(&jpg),
-    })
+    Ok((w, h, jpg))
+}
+
+fn capture_jpeg_data(
+    max_width: Option<u32>,
+    quality: Option<u8>,
+    chroma_444: Option<bool>,
+) -> Result<(CapturedJpeg, u8, bool), String> {
+    let frame = capture_primary_screen_locked()?;
+    let max_w = max_width.unwrap_or(1920).max(320);
+    let q = quality.unwrap_or(88).clamp(40, 96);
+    let sharp = chroma_444.unwrap_or(q >= 82);
+    let (w, h, jpg) = encode_frame_jpeg(&frame, max_w, q, sharp)?;
+
+    Ok((
+        CapturedJpeg {
+            w,
+            h,
+            jpeg: encode_base64(&jpg),
+        },
+        q,
+        sharp,
+    ))
 }
 
 #[derive(Clone, Serialize)]
@@ -195,13 +222,18 @@ fn handle_frame_http_client(mut stream: std::net::TcpStream, token: &str) {
 
     let max_width = parse_query_param(query, "max_width").and_then(|v| v.parse::<u32>().ok());
     let quality = parse_query_param(query, "quality").and_then(|v| v.parse::<u8>().ok());
+    let chroma_444 = parse_query_param(query, "chroma").map(|v| v == "444" || v == "1" || v == "true");
     let started = std::time::Instant::now();
-    match capture_jpeg_data(max_width, quality) {
-        Ok(c) => {
+    match capture_jpeg_data(max_width, quality, chroma_444) {
+        Ok((c, used_q, used_sharp)) => {
             let ms = started.elapsed().as_millis();
-            if ms > 450 {
+            static HTTP_FIRST_LOGGED: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            let is_first = !HTTP_FIRST_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed);
+            if is_first || ms > 450 {
                 log_line(format!(
-                    "[frame-http] slow {ms}ms {}x{} {}KB",
+                    "[frame-http] {} {ms}ms {}x{} {}KB q={used_q} 4:4:4={used_sharp}",
+                    if is_first { "first" } else { "slow" },
                     c.w,
                     c.h,
                     c.jpeg.len() / 1024
@@ -281,9 +313,15 @@ async fn get_frame_server_info() -> Option<FrameServerInfo> {
 }
 
 #[tauri::command]
-async fn capture_screen_jpeg(max_width: Option<u32>, quality: Option<u8>) -> Result<CapturedJpeg, String> {
+async fn capture_screen_jpeg(
+    max_width: Option<u32>,
+    quality: Option<u8>,
+    sharp: Option<bool>,
+) -> Result<CapturedJpeg, String> {
     let started = std::time::Instant::now();
-    let res = tauri::async_runtime::spawn_blocking(move || capture_jpeg_data(max_width, quality))
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        capture_jpeg_data(max_width, quality, sharp).map(|(c, _, _)| c)
+    })
     .await
     .map_err(|e| format!("Capture task failed: {e}"))?;
     match &res {
@@ -490,7 +528,7 @@ fn launch_windows_update(app: tauri::AppHandle) -> Result<(), String> {
 #[cfg(windows)]
 #[allow(dead_code)]
 mod win_key_hook {
-    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicU8, Ordering};
     use std::sync::{mpsc, OnceLock};
     use tauri::Manager;
 
@@ -1129,7 +1167,18 @@ mod win_key_hook {
     }
 
     static BG_WORKER_STARTED: AtomicBool = AtomicBool::new(false);
+    static BG_QUALITY_PRESET: AtomicU8 = AtomicU8::new(1); // 0=fast, 1=balanced (1080p 4:4:4), 2=ultra
     static STREAM_CFG: OnceLock<std::sync::Mutex<Option<(String, String, String)>>> = OnceLock::new();
+
+    pub fn set_stream_quality(preset: &str) {
+        let code = match preset {
+            "ultra" => 2u8,
+            "fast" => 0u8,
+            _ => 1u8,
+        };
+        BG_QUALITY_PRESET.store(code, Ordering::Relaxed);
+        diag(format!("[cmd] set_stream_quality preset={preset} code={code}"));
+    }
 
     fn normalize_ws_url(raw: &str) -> String {
         let trimmed = raw.trim().trim_end_matches('/');
@@ -1262,25 +1311,32 @@ mod win_key_hook {
                 if sent_ok {
                     match crate::capture_primary_screen_locked() {
                         Ok(frame) => {
-                            let out = crate::downscale_bgra(&frame, 1280);
-                            let mut jpg = Vec::with_capacity((out.width * out.height / 10) as usize);
-                            let encoder = jpeg_encoder::Encoder::new(&mut jpg, 68);
-                            match encoder.encode(
-                                &out.bgra,
-                                out.width as u16,
-                                out.height as u16,
-                                jpeg_encoder::ColorType::Bgra,
-                            ) {
-                                Ok(()) => {
-                                    let b64 = crate::encode_base64(&jpg);
-                                    if b64 != last_jpeg {
-                                        seq += 1;
-                                        let kb = (b64.len() / 1024).max(1);
+                            let preset = BG_QUALITY_PRESET.load(Ordering::Relaxed);
+                            let candidates: &[(u32, u8, bool)] = match preset {
+                                2 => &[(1920, 88, true), (1600, 78, false), (1280, 72, false)],
+                                0 => &[(1440, 76, false), (1280, 72, false)],
+                                _ => &[(1920, 84, true), (1600, 78, false), (1280, 72, false)],
+                            };
+                            const MAX_RELAY_OUTER_BYTES: usize = 900_000;
+                            let enc_started = std::time::Instant::now();
+                            let mut chosen: Option<(u32, u32, u8, bool, String, String)> = None;
+                            let mut last_err: Option<String> = None;
+                            let next_seq = seq + 1;
+
+                            for &(req_w, req_q, req_sharp) in candidates {
+                                match crate::encode_frame_jpeg(&frame, req_w, req_q, req_sharp) {
+                                    Ok((w, h, jpg)) => {
+                                        let b64 = crate::encode_base64(&jpg);
+                                        if b64 == last_jpeg {
+                                            chosen = None;
+                                            last_err = None;
+                                            break;
+                                        }
                                         let inner = serde_json::json!({
                                             "kind": "frame",
-                                            "seq": seq,
-                                            "w": out.width,
-                                            "h": out.height,
+                                            "seq": next_seq,
+                                            "w": w,
+                                            "h": h,
                                             "jpeg": b64,
                                         })
                                         .to_string();
@@ -1291,25 +1347,38 @@ mod win_key_hook {
                                             "ciphertext_hex": inner,
                                         })
                                         .to_string();
-                                        if let Some(ws) = ws_opt.as_mut() {
-                                            if let Err(err) = ws.send(tungstenite::Message::Text(outer)) {
-                                                diag(format!("[bg] Frame send failed: {err}"));
-                                                sent_ok = false;
-                                            } else {
-                                                last_jpeg = b64;
-                                                bg_sent_count += 1;
-                                                if bg_sent_count == 1 || bg_sent_count % 10 == 0 {
-                                                    diag(format!(
-                                                        "[bg] sent frame #{bg_sent_count} seq={seq} {}x{} {kb}KB iconic={iconic} is_fg={is_fg}",
-                                                        out.width, out.height
-                                                    ));
-                                                }
-                                            }
+                                        let fits = outer.len() <= MAX_RELAY_OUTER_BYTES;
+                                        chosen = Some((w, h, req_q, req_sharp, b64, outer));
+                                        if fits {
+                                            break;
                                         }
                                     }
+                                    Err(err) => {
+                                        last_err = Some(err);
+                                        break;
+                                    }
                                 }
-                                Err(err) => {
-                                    diag(format!("[bg] JPEG encode error: {err}"));
+                            }
+
+                            if let Some(err) = last_err {
+                                diag(format!("[bg] JPEG encode error: {err}"));
+                            } else if let Some((w, h, used_q, used_sharp, b64, outer)) = chosen {
+                                let enc_ms = enc_started.elapsed().as_millis();
+                                let kb = (b64.len() / 1024).max(1);
+                                if let Some(ws) = ws_opt.as_mut() {
+                                    if let Err(err) = ws.send(tungstenite::Message::Text(outer)) {
+                                        diag(format!("[bg] Frame send failed: {err}"));
+                                        sent_ok = false;
+                                    } else {
+                                        seq = next_seq;
+                                        last_jpeg = b64;
+                                        bg_sent_count += 1;
+                                        if bg_sent_count == 1 || bg_sent_count % 10 == 0 {
+                                            diag(format!(
+                                                "[bg] sent frame #{bg_sent_count} seq={seq} {w}x{h} {kb}KB q={used_q} 4:4:4={used_sharp} enc={enc_ms}ms iconic={iconic} is_fg={is_fg}"
+                                            ));
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1326,7 +1395,7 @@ mod win_key_hook {
                 }
 
                 let elapsed = started.elapsed();
-                let target = std::time::Duration::from_millis(220);
+                let target = std::time::Duration::from_millis(180);
                 if elapsed < target {
                     std::thread::sleep(target - elapsed);
                 }
@@ -1404,6 +1473,14 @@ async fn set_capture_win_key(app: tauri::AppHandle, enabled: bool) {
     win_key_hook::set_enabled(&app, enabled);
     #[cfg(not(windows))]
     let _ = (app, enabled);
+}
+
+#[tauri::command]
+async fn set_stream_quality(quality: String) {
+    #[cfg(windows)]
+    win_key_hook::set_stream_quality(&quality);
+    #[cfg(not(windows))]
+    let _ = quality;
 }
 
 #[tauri::command]
@@ -1565,6 +1642,7 @@ fn main() {
             launch_windows_update,
             install_windows_update,
             set_capture_win_key,
+            set_stream_quality,
             set_sharing_active,
             set_window_theme,
             append_diag_log,

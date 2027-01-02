@@ -65,7 +65,10 @@ export function SessionOverlay({
     moved: boolean;
   } | null>(null);
   const [fitMode, setFitMode] = useState<'fit' | 'fill'>('fit');
-  const [streamQuality, setStreamQuality] = useState<'ultra' | 'balanced' | 'fast'>('balanced');
+  const [streamQuality, setStreamQuality] = useState<'ultra' | 'balanced' | 'fast'>(() => {
+    const saved = localStorage.getItem('intekdesk_stream_quality');
+    return saved === 'ultra' || saved === 'balanced' || saved === 'fast' ? saved : 'balanced';
+  });
   const streamQualityRef = useRef(streamQuality);
   streamQualityRef.current = streamQuality;
   const [streamEndedReason, setStreamEndedReason] = useState<string | null>(null);
@@ -252,17 +255,21 @@ export function SessionOverlay({
           const qPreset = streamQualityRef.current;
           let captureArgs =
             nextSeq <= 2
-              ? { maxWidth: 1280, quality: 72 }
+              ? { maxWidth: 1600, quality: 82, sharp: true }
               : qPreset === 'ultra'
-              ? { maxWidth: 1920, quality: 88 }
+              ? { maxWidth: 2560, quality: 92, sharp: true }
               : qPreset === 'balanced'
-              ? { maxWidth: 1600, quality: 82 }
-              : { maxWidth: 1280, quality: 74 };
-          if (nextSeq > 2 && congestedStreak >= 2) {
-            captureArgs = { maxWidth: 1440, quality: 74 };
-          } else if (nextSeq > 2 && (congestedStreak === 1 || lastRttMs > 500)) {
-            captureArgs = { maxWidth: 1600, quality: 78 };
+              ? { maxWidth: 1920, quality: 88, sharp: true }
+              : { maxWidth: 1600, quality: 80, sharp: false };
+          let finalCaptureArgs = captureArgs;
+          if (nextSeq > 2 && congestedStreak >= 4) {
+            finalCaptureArgs = { maxWidth: 1440, quality: 74, sharp: false };
+          } else if (nextSeq > 2 && (congestedStreak >= 2 || lastRttMs > 900)) {
+            finalCaptureArgs = { maxWidth: 1600, quality: 80, sharp: false };
           }
+          captureArgs.maxWidth = finalCaptureArgs.maxWidth;
+          captureArgs.quality = finalCaptureArgs.quality;
+          captureArgs.sharp = finalCaptureArgs.sharp;
           let sentOk: boolean | void = true;
           try {
             let frame: { w: number; h: number; jpeg: string } | undefined;
@@ -271,7 +278,7 @@ export function SessionOverlay({
               const abortId = window.setTimeout(() => ac.abort(), 4000);
               try {
                 const res = await fetch(
-                  `${frameServer.url}/frame?t=${encodeURIComponent(frameServer.token)}&max_width=${captureArgs.maxWidth}&quality=${captureArgs.quality}`,
+                  `${frameServer.url}/frame?t=${encodeURIComponent(frameServer.token)}&max_width=${captureArgs.maxWidth}&quality=${captureArgs.quality}&chroma=${captureArgs.sharp ? '444' : '420'}`,
                   { cache: 'no-store', signal: ac.signal }
                 );
                 if (!res.ok) {
@@ -299,13 +306,20 @@ export function SessionOverlay({
                   jpeg: frame.jpeg,
                 });
                 if (sentOk !== false) {
+                  const kb = Math.max(1, Math.round(frame.jpeg.length / 1024));
+                  if (seq === 1 || seq % 25 === 0) {
+                    logDiag(
+                      'host',
+                      `frame #${seq} ${frame.w}x${frame.h} ${kb}KB q=${captureArgs.quality} 4:4:4=${captureArgs.sharp} rtt=${Math.round(lastRttMs)}ms preset=${qPreset}`
+                    );
+                  }
                   nextSeq += 1;
                   lastSentAt = performance.now();
                   lastSentJpeg = frame.jpeg;
                   congestedStreak = Math.max(0, congestedStreak - 1);
                   setHostStats((prev) => ({
                     sent: prev.sent + 1,
-                    lastKb: Math.max(1, Math.round(frame.jpeg.length / 1024)),
+                    lastKb: kb,
                   }));
                 } else {
                   congestedStreak = Math.min(5, congestedStreak + 1);
@@ -441,7 +455,11 @@ export function SessionOverlay({
             c.height = bitmap.height;
           }
           const ctx = c.getContext('2d');
-          ctx?.drawImage(bitmap, 0, 0);
+          if (ctx) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(bitmap, 0, 0);
+          }
         }
         bitmap.close();
         if (typeof frame.seq === 'number' && frame.seq !== lastAckSentRef.current) {
@@ -677,6 +695,22 @@ export function SessionOverlay({
   }, [role, sessionEndedMessage]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem('intekdesk_stream_quality', streamQuality);
+    } catch {
+      // ignore storage errors
+    }
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: {
+          invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+        };
+      }
+    ).__TAURI_INTERNALS__;
+    void tauri?.invoke?.('set_stream_quality', { quality: streamQuality }).catch(() => {});
+  }, [streamQuality]);
+
+  useEffect(() => {
     const tauri = (
       window as unknown as {
         __TAURI_INTERNALS__?: {
@@ -814,15 +848,28 @@ export function SessionOverlay({
             <Clock className="h-3 w-3 text-[#5BA8FF]" />
             {formatDuration(elapsedSeconds)}
           </span>
-          <span className="font-mono text-cyanGlow">
+          <span
+            className="font-mono text-cyanGlow"
+            title={
+              remoteFrame ? `Stream resolution: ${remoteFrame.width}×${remoteFrame.height}` : undefined
+            }
+          >
             {role === 'host'
               ? hostSharing
                 ? 'Sharing Live'
                 : 'Ready'
               : remoteFrame
-              ? remoteFrame.fps >= 3
-                ? `${remoteFrame.fps} FPS · HD`
-                : 'Live · HD'
+              ? (() => {
+                  const resTag =
+                    remoteFrame.height >= 1400 || remoteFrame.width >= 2400
+                      ? 'QHD'
+                      : remoteFrame.height >= 1000 || remoteFrame.width >= 1800
+                      ? '1080p'
+                      : remoteFrame.height >= 850 || remoteFrame.width >= 1500
+                      ? '900p'
+                      : '720p';
+                  return remoteFrame.fps >= 3 ? `${remoteFrame.fps} FPS · ${resTag}` : `Live · ${resTag}`;
+                })()
               : 'Connecting…'}
           </span>
           <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-200 sm:inline">
@@ -1247,21 +1294,29 @@ export function SessionOverlay({
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    ['ultra', 'Ultra HD'],
-                    ['balanced', 'Balanced'],
-                    ['fast', 'Fast'],
+                    ['ultra', 'Ultra HD', 'q92 · 4:4:4'],
+                    ['balanced', '1080p', 'q88 · 4:4:4'],
+                    ['fast', 'Fast', 'q80 · 900p'],
                   ] as const
-                ).map(([q, label]) => (
+                ).map(([q, label, hint]) => (
                   <button
                     key={q}
                     onClick={() => setStreamQuality(q)}
+                    title={hint}
                     className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
                       streamQuality === q
                         ? 'bg-[#0A7AFF] text-white'
                         : 'bg-white/5 text-slate-300 hover:bg-white/10'
                     }`}
                   >
-                    {label}
+                    <div>{label}</div>
+                    <div
+                      className={`mt-0.5 text-[9px] font-normal ${
+                        streamQuality === q ? 'text-white/80' : 'text-slate-400'
+                      }`}
+                    >
+                      {hint}
+                    </div>
                   </button>
                 ))}
               </div>
