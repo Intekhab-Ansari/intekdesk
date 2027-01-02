@@ -6,137 +6,147 @@ export interface FeatureItem {
 
 export const CORE_FEATURES: FeatureItem[] = [
   {
-    title: 'Direct P2P Low Latency',
+    title: 'Fast & Smooth',
     description:
-      'GPU framebuffer capture paired with hardware video encoders and direct UDP/QUIC transport keeps sessions crisp and responsive.',
-    detail: '5–12 ms typical on LAN',
+      'Connects directly device-to-device for quick clicks, typing, and scrolling.',
+    detail: 'Direct P2P link',
   },
   {
-    title: 'Dual-Mode Android Control',
+    title: 'Auto-Sharp Quality',
     description:
-      'Use wireless MediaProjection + Accessibility from anywhere, or switch to ADB Turbo mode for screen-off mirroring and key-mapping.',
-    detail: 'No root required',
+      'Crisp 1080p on fast Wi-Fi. Gently adapts on slow internet so text stays clear.',
+    detail: 'Smart Auto · Lossless PNG',
   },
   {
-    title: 'No Session Time Limits',
+    title: 'No Time Limits',
     description:
-      'Run IntekDesk over direct P2P or your own lightweight relay server. No countdown timers, forced disconnects, or seat paywalls.',
-    detail: 'Self-hostable in Docker',
+      'Stay connected for hours — no countdowns, no popups, no forced disconnects.',
+    detail: 'Free forever',
   },
   {
-    title: 'Granular Live Permissions',
+    title: 'PC & Phone Ready',
     description:
-      'Approve every connection and toggle screen view, mouse/keyboard, clipboard, audio, and file transfer independently in real time.',
-    detail: 'Host stays in control',
+      'Help on Windows, Mac, Linux, or Android — share a 9-digit ID or scan a QR code.',
+    detail: 'All devices in one app',
   },
   {
-    title: 'Privacy Curtain & Auto-Lock',
+    title: 'Real Keys & Shortcuts',
     description:
-      'Blank out your physical desk monitor while working remotely, and automatically lock the OS session the instant you disconnect.',
-    detail: 'Built for physical safety',
+      'Physical Win key, Alt + Tab, Task Manager, Lock PC, and 1-click screenshots work.',
+    detail: 'Full remote control',
   },
   {
-    title: 'Small Memory-Safe Core',
+    title: 'You Stay in Charge',
     description:
-      'A single Rust core powers cryptography, networking, and framing across Windows, macOS, Linux, and Android via native bindings.',
-    detail: 'Zero-GC Rust engine',
+      'Every connection needs your approval. Pause control or end the call in one click.',
+    detail: 'Safe & host-approved',
   },
 ];
 
 export interface ComparisonRow {
   capability: string;
   intekdesk: string;
-  qtscrcpy: string;
-  parsec: string;
-  rustdesk: string;
   anydesk: string;
+  rustdesk: string;
+  parsec: string;
 }
 
 export const COMPARISON_ROWS: ComparisonRow[] = [
   {
-    capability: 'Two-Way (PC ↔ Android ↔ PC)',
-    intekdesk: 'Yes',
-    qtscrcpy: 'PC → Android only',
-    parsec: 'No Android host',
-    rustdesk: 'Yes',
-    anydesk: 'Yes',
+    capability: 'Free with no time limits',
+    intekdesk: 'yes',
+    anydesk: 'Limits',
+    rustdesk: 'yes',
+    parsec: 'Personal',
   },
   {
-    capability: 'ADB Turbo + Key Mapping',
-    intekdesk: 'Yes',
-    qtscrcpy: 'Yes',
-    parsec: 'No',
-    rustdesk: 'No',
-    anydesk: 'No',
+    capability: 'PC ↔ Android both ways',
+    intekdesk: 'yes',
+    anydesk: 'yes',
+    rustdesk: 'yes',
+    parsec: 'no',
   },
   {
-    capability: 'Hardware 60–120 FPS Pipeline',
-    intekdesk: 'Yes',
-    qtscrcpy: 'Android only',
-    parsec: 'Yes',
-    rustdesk: 'Partial',
+    capability: 'No account or login needed',
+    intekdesk: 'yes',
+    anydesk: 'yes',
+    rustdesk: 'yes',
+    parsec: 'no',
+  },
+  {
+    capability: 'Auto-sharp 1080p text',
+    intekdesk: 'yes',
     anydesk: 'Partial',
+    rustdesk: 'Partial',
+    parsec: 'yes',
   },
   {
-    capability: 'End-to-End Encrypted Relay',
-    intekdesk: 'Noise XX E2EE',
-    qtscrcpy: 'Local ADB',
-    parsec: 'DTLS',
-    rustdesk: 'NaCl E2EE',
-    anydesk: 'TLS 1.2',
+    capability: 'Private encrypted link',
+    intekdesk: 'yes',
+    anydesk: 'yes',
+    rustdesk: 'yes',
+    parsec: 'yes',
   },
   {
-    capability: 'Unlimited Self-Hosted Sessions',
-    intekdesk: 'Yes',
-    qtscrcpy: 'Local only',
-    parsec: 'Cloud required',
-    rustdesk: 'Yes',
-    anydesk: 'Commercial limits',
+    capability: 'Self-host your own server',
+    intekdesk: 'yes',
+    anydesk: 'no',
+    rustdesk: 'yes',
+    parsec: 'no',
   },
 ];
 
 export const SECURITY_SPECS = [
   {
-    label: 'Session Cipher',
-    value: 'Noise_XX_25519_ChaChaPoly_BLAKE2s',
-    note: 'Ephemeral Diffie-Hellman key exchange with forward secrecy per session.',
+    label: 'Private Screen',
+    value: 'Only your two devices see it',
+    note: 'Everything is locked directly between sender and receiver before sharing starts.',
+    tag: 'End-to-End Encrypted',
   },
   {
-    label: 'Device Identity',
-    value: 'Ed25519 Key Pinning + 6-Digit SAS',
-    note: 'Compare matching verification codes out-of-band to stop man-in-the-middle attacks.',
+    label: 'Approval First',
+    value: 'Nobody connects silently',
+    note: 'You always tap Accept and can match the 6-digit code shown on both screens.',
+    tag: '6-Digit Match Code',
   },
   {
-    label: 'Relay Privacy',
-    value: 'Zero-Knowledge Blind Relay',
-    note: 'Relay servers forward encrypted packets only — they never hold session keys.',
+    label: 'Blind Relay',
+    value: 'Servers cannot view anything',
+    note: 'Even across strict networks, the relay only passes locked packets it cannot read.',
+    tag: 'Zero-Knowledge Relay',
   },
   {
-    label: 'Unattended Access',
-    value: 'Argon2id + Optional TOTP 2FA',
-    note: 'Paired with rate limiting, IP backoff, and a tamper-evident local audit log.',
+    label: 'Instant Pause',
+    value: 'Stop control in one click',
+    note: 'Toggle Pause Control anytime or click End to stop both devices immediately.',
+    tag: 'Host Stays in Control',
   },
 ];
 
 export const FAQ_ITEMS = [
   {
-    question: 'Are there any time limits on remote sessions?',
+    question: 'Is IntekDesk free? Are there any time limits?',
     answer:
-      'No. IntekDesk has no countdown timers, forced reconnects, or commercial session popups. Connect directly peer-to-peer or run your own free relay server using our Docker image.',
+      'Yes — completely free with no countdown timers, no forced disconnects, and no login required.',
   },
   {
-    question: 'Can I control an Android phone from my PC and my PC from my phone?',
+    question: 'How do I connect two devices?',
     answer:
-      'Yes. IntekDesk combines both directions in one app: wireless MediaProjection + Accessibility for anywhere control, plus optional ADB Turbo mode for low-latency mirroring and gaming key-mapping.',
+      'Open IntekDesk on both devices, share the 9-digit ID (or QR link), and click Accept. Sharing starts in seconds.',
   },
   {
-    question: 'Can the relay server see my screen or keystrokes?',
+    question: 'What happens if my internet is slow?',
     answer:
-      'No. Every session negotiates an end-to-end encrypted Noise XX tunnel directly between the two devices before any video, audio, or input frame is sent. The relay only passes ciphertext.',
+      'Auto mode automatically lowers frame size to keep control smooth while protecting text clarity so everything stays readable.',
   },
   {
-    question: 'Which operating systems are supported?',
+    question: 'Can I use it between a PC and an Android phone?',
     answer:
-      'Windows 10/11, macOS 12.3+ (Apple Silicon and Intel), Linux (Wayland PipeWire and X11), and Android 10+. The self-hosted relay runs anywhere Docker or Rust runs.',
+      'Yes. View or control your PC from your phone, or control an Android phone right from your desktop.',
+  },
+  {
+    question: 'Can anyone else see my screen?',
+    answer:
+      'No. Every session is encrypted end-to-end between the two approved devices. Servers never see your screen or keystrokes.',
   },
 ];

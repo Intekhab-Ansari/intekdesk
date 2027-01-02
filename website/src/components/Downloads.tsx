@@ -43,11 +43,11 @@ export function Downloads() {
               Downloads
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-              One app for every device you own
+              Download for your device
             </h2>
             <p className="mt-2 text-slate-600">
-              Install IntekDesk on desktop, mobile, or self-host your own relay
-              container. Release <span className="font-mono font-semibold text-ink">{versionLabel}</span>
+              Pick your OS below — takes under a minute. Latest:{' '}
+              <span className="font-mono font-semibold text-ink">{versionLabel}</span>
               {release?.releaseDate ? ` · ${release.releaseDate}` : ''}.
             </p>
           </div>

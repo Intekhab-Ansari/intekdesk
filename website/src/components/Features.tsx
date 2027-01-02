@@ -1,47 +1,51 @@
-import { Cpu, EyeOff, Infinity, Lock, Sliders, Zap } from 'lucide-react';
+import { Infinity, Keyboard, ShieldCheck, Smartphone, Sparkles, Zap } from 'lucide-react';
 import { CORE_FEATURES } from '../data/features';
 
-const FEATURE_ICONS = [Zap, Sliders, Infinity, Lock, EyeOff, Cpu];
+const FEATURE_META = [
+  { icon: Zap, tint: 'bg-sky-50 text-royal group-hover:bg-royal group-hover:text-white' },
+  { icon: Sparkles, tint: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white' },
+  { icon: Infinity, tint: 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white' },
+  { icon: Smartphone, tint: 'bg-cyan-50 text-cyan-700 group-hover:bg-cyan-600 group-hover:text-white' },
+  { icon: Keyboard, tint: 'bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white' },
+  { icon: ShieldCheck, tint: 'bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white' },
+];
 
 export function Features() {
   return (
     <section id="features" className="border-b border-slate-200 bg-white py-20">
       <div className="section-shell">
-        <div className="max-w-2xl">
+        <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-royal">
-            Why IntekDesk
+            Why People Love It
           </p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            Engineered to replace three separate tools
+            Everything you need, nothing confusing
           </h2>
-          <p className="mt-3 text-slate-600">
-            Instead of switching between QtScrcpy, Parsec, and RustDesk,
-            IntekDesk combines their best engineering ideas in one cohesive app.
+          <p className="mt-3 text-sm text-slate-600 sm:text-base">
+            Built to be fast, clear, and easy for anyone to use on the first try.
           </p>
         </div>
 
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {CORE_FEATURES.map((feature, index) => {
-            const Icon = FEATURE_ICONS[index % FEATURE_ICONS.length];
+            const meta = FEATURE_META[index % FEATURE_META.length];
+            const Icon = meta.icon;
             return (
               <div
                 key={feature.title}
-                className="group rounded-2xl border border-slate-200/90 bg-slateSurface/50 p-6 transition hover:-translate-y-0.5 hover:border-royal/40 hover:bg-white hover:shadow-[0_12px_32px_-12px_rgba(10,122,255,0.18)]"
+                className="group rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-royal/35 hover:shadow-[0_14px_34px_-12px_rgba(10,122,255,0.18)]"
               >
                 <div className="mb-4 flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-royal/10 text-royal transition group-hover:bg-royal group-hover:text-white">
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${meta.tint}`}>
                     <Icon className="h-5 w-5" />
                   </div>
-                  <span className="font-mono text-xs font-semibold text-slate-400">
-                    0{index + 1}
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                    {feature.detail}
                   </span>
                 </div>
                 <h3 className="text-lg font-bold text-ink">{feature.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
                   {feature.description}
-                </p>
-                <p className="mt-4 inline-block rounded-md bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600">
-                  {feature.detail}
                 </p>
               </div>
             );
